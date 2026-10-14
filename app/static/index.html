@@ -6,6 +6,7 @@
 <!-- Modified: 2026-08-02 - Akku-Warnung als roter Header (#overlay-battery) in der Infobox statt transientem Kaestchen -->
 <!-- Modified: 2026-08-20 - Originaltitel (#overlay-title-orig) unter dem deutschen Titel -->
 <!-- Modified: 2026-08-22 - notranslate-Meta gegen Chromium-Uebersetzungsleiste (gemischtsprachige Titel) -->
+<!-- Modified: 2026-10-14 - Akku-Warnheader entfernt; stattdessen Akkustand-Blase (#overlay-akku) unten rechts in der Infobox -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
@@ -22,12 +23,12 @@
     <div id="dimmer"></div>
 
     <div id="overlay" class="hidden">
-        <div id="overlay-battery" class="hidden">&#128267; Fernbedienung-Akku schwach: <span id="battery-pct"></span>&thinsp;%</div>
         <div id="overlay-artist"></div>
         <div id="overlay-title"></div>
         <div id="overlay-title-orig"></div>
         <div id="overlay-details"></div>
         <div id="overlay-counter"></div>
+        <div id="overlay-akku" class="hidden"></div>
     </div>
 
     <script src="/static/js/display.js"></script>

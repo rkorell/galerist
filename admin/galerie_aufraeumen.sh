@@ -3,14 +3,18 @@
 # Galerist — Naechtliches Aufraeumen: markierte Bilder physisch entfernen
 # Modified: 2026-10-06 - Erstellt
 # Modified: 2026-10-07 - Auf einen Status zurueckgebaut: Queue ist to_be_deleted, danach verworfen=true/to_be_deleted=false; Logfile und Buchhaltung entfallen
+# Modified: 2026-10-09 - Kommentar: View v_meural_bilder ist geloescht, verworfen wird direkt in der Tabelle gelesen
 #
 # Laeuft auf dem WebServer (Code- und Archiv-Master) als User pi, taeglich eine
 # Stunde nach der Anzeige-Ausschaltzeit der Rahmen. Die Rahmen laufen nachts
 # durch (nur die Anzeige ist aus), sind also per SSH erreichbar.
 #
 #   to_be_deleted = true   Loesch-Queue, gesetzt vom Knopf in der Steuer-App
-#   verworfen     = true   ungeeignet; haelt das Bild ueber v_meural_bilder
-#                          dauerhaft aus kuenftigen Crawls und Downloads heraus
+#   verworfen     = true   ungeeignet; haelt das Bild dauerhaft aus kuenftigen
+#                          Crawls und Downloads heraus. Gelesen wird die Spalte
+#                          direkt in bilder; die frueher dafuer gedachte View
+#                          v_meural_bilder ist am 2026-10-09 geloescht worden,
+#                          ihr einziger Leser (download.php) existiert nicht mehr.
 #
 # Nachweis ist die DB selbst: steht to_be_deleted noch, war der Lauf unvollstaendig.
 #

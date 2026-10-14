@@ -237,10 +237,21 @@ class MetadataCache:
         }
 
     def _save_cache(self):
-        """Metadaten als JSON speichern."""
+        """Metadaten als JSON speichern.
+
+        Erst in eine .part-Datei, dann umbenennen: Ein Abbruch mitten im
+        Schreiben hinterlässt sonst eine halbe Datei. Die würde beim nächsten
+        Start zwar als defekt erkannt und neu gebaut — aber auf dem Pi 3B+
+        kostet das Minuten, und bei einem zentral erzeugten und verteilten
+        Cache gäbe es gar keinen Neubau mehr, der das auffangen könnte.
+        """
         cache_file = self.config.metadata_cache_file
-        with open(cache_file, 'w', encoding='utf-8') as f:
+        teil = cache_file + '.part'
+        with open(teil, 'w', encoding='utf-8') as f:
             json.dump(self.metadata, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(teil, cache_file)
         logger.info("Metadaten-Cache gespeichert: %s (%d Einträge)",
                      cache_file, len(self.metadata))
 

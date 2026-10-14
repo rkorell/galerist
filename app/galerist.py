@@ -23,6 +23,8 @@
 # Modified: 2026-09-20 - Ambient: Live-Sensor per WS an Editor (weisser Punkt), Live-Schalter (ambient_enable, laedt Kennlinie beim Einschalten neu), Loop laeuft immer (Kalibriermodus = Automatik aus)
 # Modified: 2026-09-20 - Ambient: Default light_hi 93->60 (93 war Ausreisser-Spitze, normaler Tag ~60)
 # Modified: 2026-10-04 - Bildwechsel auf Uhrzeit-Raster (Vielfache von interval ab Mitternacht) statt fortgezaehltem Timer; Rahmen laufen dadurch synchron, manuelles Blaettern kehrt ins Raster zurueck (Mindestabstand 60 s)
+# Modified: 2026-10-11 - Kommentare berichtigt: Kennlinien-Keys statt der toten ambient_light_min/max; Bildzahl aus dem Chromium-Cache-Kommentar entfernt
+# Modified: 2026-10-14 - FB-Akku: Watchdog, Schwellenwarnung, fleet-notify-Push und Quittung entfallen; der Akkustand wird bei jedem Oeffnen der Infobox gelesen und mit show_overlay mitgeschickt
 
 import json
 import logging
@@ -58,8 +60,11 @@ logging.getLogger('werkzeug').setLevel(logging.WARNING)
 
 
 # Ambient-Helligkeitsregelung — feste Infrastruktur (aendert sich nicht, daher
-# Konstante statt Config). Tunbar bleiben nur die zwei Kalibrier-Werte
-# ambient_light_min/ambient_light_max in config.json.
+# Konstante statt Config). Tunbar ist allein die Kennlinie, naemlich die fuenf
+# Anker-Werte ambient_dim_dark / ambient_light_t / ambient_dim_lit /
+# ambient_light_hi / ambient_dim_max in config.json (plus der Schalter
+# ambient_brightness_enabled). Die frueheren Schluessel ambient_light_min und
+# ambient_light_max der 1:1-Kennlinie liest kein Codepfad mehr.
 # Sensor-Vertrag: der Senvolon-Praesenzsensor publisht seinen kompletten Zustand
 # als retained JSON auf diesem Topic; die Umgebungshelligkeit steckt darin unter
 # dem Schluessel 'light' (Wertebereich ca. 0..100). Beides gehoert zusammen.
@@ -147,9 +152,6 @@ class GaleristApp:
         self._ambient_params: dict = self._load_ambient_params()
         # Voll-Schwarz-Overlay während der TV-Off-Zeit (Keep-shallow-Pulse bleiben unsichtbar)
         self._blackout: bool = False
-        # Aktive FB-Akku-Warnung (Prozent, oder None). Roter Header in der Infobox,
-        # gepinnt bis manuell zugeklappt (= quittiert).
-        self._battery_warning: int | None = None
         self._lock = threading.Lock()
 
         # WebSocket-Clients
@@ -251,7 +253,8 @@ class GaleristApp:
             '--password-store=basic',
             '--js-flags=--max-old-space-size=128',
             # Cache auf tmpfs (RAM, nie SD → kein Flash-Wear) und auf 1 MB gekappt.
-            # Lokaler Server, 1.204 rotierende Bilder → Browser-Cache bringt praktisch nichts.
+            # Lokaler Server, einige Tausend rotierende Bilder → Browser-Cache bringt
+            # praktisch nichts (keine Zahl hier: der Bestand wächst).
             '--disk-cache-dir=/tmp/galerist-cache',
             '--disk-cache-size=1048576',
             # Single-Process: statt 9 Prozesse nur 1 → drastisch weniger RAM
@@ -314,40 +317,20 @@ class GaleristApp:
             return None
         return percent
 
-    def _check_fb_battery(self):
-        """FB-Akku prüfen (beim morgendlichen Einschalten). Warnt nur, wenn ein Wert
-        vorliegt und er <= Schwelle ist. Ist die FB nicht verbunden, gibt es keinen
-        Wert — das ist bewusst KEINE Meldung wert."""
+    def _overlay_nachricht(self) -> dict:
+        """Nachricht zum Öffnen der Infobox, mit dem aktuellen FB-Akkustand.
+
+        Gelesen wird bei jedem Öffnen — die Abfrage kostet gemessen 37 ms (Pi 4B)
+        bzw. 98 ms (Pi 3B+) und fällt neben der Gestenschwelle der Fernbedienung
+        nicht auf. 'akku' ist None, wenn keine MAC konfiguriert ist oder die FB
+        nicht verbunden ist; der Kiosk zeigt dann keine Blase.
+        """
         try:
             pct = self._read_fb_battery()
         except Exception as e:
-            logger.error("FB-Akku-Check Fehler: %s", e)
-            return
-        if pct is None:
-            return  # FB nicht verbunden / kein Wert — still bleiben
-        logger.info("FB-Akku: %d%%", pct)
-        if pct <= getattr(self.config, 'fb_battery_warn_percent', 20):
-            logger.warning("FB-Akku schwach (%d%%) — Warnung in der Infobox", pct)
-            self._battery_warning = pct
-            self.overlay_visible = True
-            self._broadcast({'type': 'battery_warning', 'percent': pct})
-            self._notify_fb_battery(pct)
-
-    def _notify_fb_battery(self, pct: int):
-        """Einweg-Push per fleet-notify (Handy), zusätzlich zur Overlay-Warnung.
-        Fehlertolerant — scheitert der Push, bleibt die Overlay-Warnung unberührt."""
-        try:
-            subprocess.run(
-                ['fleet-notify', 'INFO', f'FB-Akku schwach ({pct}%) — bitte laden'],
-                capture_output=True, timeout=15, check=False)
-        except (OSError, subprocess.SubprocessError) as e:
-            logger.warning("fleet-notify fehlgeschlagen: %s", e)
-
-    def _ack_battery_warning(self):
-        """FB-Akku-Warnung quittieren (beim manuellen Zuklappen der Infobox)."""
-        if self._battery_warning is not None:
-            logger.info("FB-Akku-Warnung quittiert (war %d%%)", self._battery_warning)
-            self._battery_warning = None
+            logger.error("FB-Akku-Lesefehler: %s", e)
+            pct = None
+        return {'type': 'show_overlay', 'akku': pct}
 
     # ── TV Keep-shallow (Deep-Standby vermeiden) ──────────────
 
@@ -510,8 +493,43 @@ class GaleristApp:
         self._build_search_index()
         logger.info("Playlist: %d Bilder", len(self.playlist))
 
+    def _ueberspringe_fehlende(self) -> list:
+        """Einträge ohne Bilddatei aus der Wiedergabeliste nehmen.
+
+        Der Cache wird beim Start übernommen, wie er kommt — ohne Abgleich
+        gegen das Dateisystem. Fehlt dann doch eine Datei, darf der Rahmen
+        nicht bis zum nächsten Wechsel eine Lücke zeigen: Der Eintrag fliegt
+        aus Wiedergabeliste, Master und Suchindex, und das nächste vorhandene
+        Bild rückt nach.
+
+        Returns:
+            Die entfernten Dateinamen (leer im Normalfall).
+        """
+        verzeichnis = self.config.image_directory
+        entfernt = []
+        with self._lock:
+            while self.playlist:
+                idx = self.current_index % len(self.playlist)
+                name = self.playlist[idx]
+                if os.path.isfile(os.path.join(verzeichnis, name)):
+                    self.current_index = idx
+                    break
+                entfernt.append(name)
+                # playlist und master sind dasselbe Objekt, solange keine
+                # Suche aktiv ist - dann darf nur einmal gefiltert werden.
+                identisch = self.playlist is self.master
+                self.master = [f for f in self.master if f != name]
+                self.playlist = (self.master if identisch
+                                 else [f for f in self.playlist if f != name])
+                self._search_index.pop(name, None)
+                self.current_index = idx
+        for name in entfernt:
+            logger.warning("Bilddatei fehlt, aus der Wiedergabeliste genommen: %s", name)
+        return entfernt
+
     def current_image_data(self) -> dict:
         """Aktuelles Bild mit Metadaten und Filmstreifen-Nachbarn."""
+        self._ueberspringe_fehlende()
         if not self.playlist:
             return {'src': '', 'metadata': {}, 'index': 0, 'total': 0, 'strip': []}
         with self._lock:
@@ -613,7 +631,7 @@ class GaleristApp:
             self.search_active = True
         self.overlay_visible = True
         self._broadcast({'type': 'show_image', **self.current_image_data()})
-        self._broadcast({'type': 'show_overlay'})
+        self._broadcast(self._overlay_nachricht())
         self._broadcast({'type': 'search_state', 'active': True, 'count': len(pending)})
         self._reset_timer()
 
@@ -738,8 +756,6 @@ class GaleristApp:
                 try:
                     should_be_on = self.display_control.check_operating_hours(on_time, off_time)
                     self._set_blackout(not should_be_on)
-                    if should_be_on and prev_on is not True:
-                        self._check_fb_battery()  # beim (morgendlichen) Einschalten
                     prev_on = should_be_on
                     wait_s = self.display_control.seconds_until_next_boundary(on_time, off_time)
                 except Exception as e:
@@ -766,7 +782,7 @@ class GaleristApp:
             self._reset_timer()
         elif action == 'info_on':
             self.overlay_visible = True
-            self._broadcast({'type': 'show_overlay'})
+            self._broadcast(self._overlay_nachricht())
             # Overlay nach konfigurierter Dauer automatisch ausblenden (0 = aus, bleibt offen)
             if self.config.overlay_duration_seconds > 0:
                 threading.Timer(
@@ -775,16 +791,14 @@ class GaleristApp:
                 ).start()
         elif action == 'info_off':
             self.overlay_visible = False
-            self._ack_battery_warning()
             self._broadcast({'type': 'hide_overlay'})
         elif action == 'info_toggle':
             if self.overlay_visible:
                 self.overlay_visible = False
-                self._ack_battery_warning()
                 self._broadcast({'type': 'hide_overlay'})
             else:
                 self.overlay_visible = True
-                self._broadcast({'type': 'show_overlay'})
+                self._broadcast(self._overlay_nachricht())
                 if self.config.overlay_duration_seconds > 0:
                     threading.Timer(
                         self.config.overlay_duration_seconds,
@@ -802,9 +816,8 @@ class GaleristApp:
     def _auto_hide_overlay(self):
         """Overlay automatisch ausblenden nach Timer-Ablauf.
 
-        Bei aktiver Akku-Warnung NICHT ausblenden — die bleibt gepinnt, bis manuell
-        zugeklappt (= quittiert)."""
-        if self.overlay_visible and self._battery_warning is None and not self.search_active:
+        Im Suchmodus bleibt die Infobox stehen, solange die Treffermenge aktiv ist."""
+        if self.overlay_visible and not self.search_active:
             self.overlay_visible = False
             self._broadcast({'type': 'hide_overlay'})
 
@@ -1069,9 +1082,7 @@ class GaleristApp:
                 if self._blackout:
                     ws.send(json.dumps({'type': 'blackout', 'on': True}))
                 if self.overlay_visible:
-                    ws.send(json.dumps({'type': 'show_overlay'}))
-                if self._battery_warning is not None:
-                    ws.send(json.dumps({'type': 'battery_warning', 'percent': self._battery_warning}))
+                    ws.send(json.dumps(self._overlay_nachricht()))
                 if self.search_active:
                     ws.send(json.dumps({'type': 'search_state', 'active': True, 'count': len(self.playlist)}))
             except Exception:

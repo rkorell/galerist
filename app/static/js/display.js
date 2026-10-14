@@ -9,13 +9,15 @@
 // Modified: 2026-08-02 - Akku-Warnung als roter Header in der Infobox (gepinnt bis Quittung/Zuklappen)
 // Modified: 2026-08-20 - Zaehler zeigt stabile Katalognummer (meta.katalog_nr) statt Shuffle-Position
 // Modified: 2026-08-20 - Originaltitel (meta.titel_original) klein unter dem deutschen Titel
+// Modified: 2026-10-11 - Kommentar berichtigt: total ist die Laenge der Wiedergabeliste, nicht die Anzahl JPEGs im Verzeichnis
+// Modified: 2026-10-14 - Akku-Warnung raus; Akkustand kommt mit show_overlay und wird als farbige Blase in der Infobox gezeigt (gruen/orange/rot)
 
 class GaleristDisplay {
     constructor() {
         this.imageEl = document.getElementById('current-image');
         this.overlayEl = document.getElementById('overlay');
         this.dimmerEl = document.getElementById('dimmer');
-        this.batteryHeaderEl = document.getElementById('overlay-battery');
+        this.akkuEl = document.getElementById('overlay-akku');
         this._lastBrightness = 100;
         this.ws = null;
         this.reconnectDelay = 2000;
@@ -58,11 +60,11 @@ class GaleristDisplay {
                 this._showImage(msg.src, msg.metadata, msg.index, msg.total);
                 break;
             case 'show_overlay':
+                this._setAkku(msg.akku);
                 this.overlayEl.classList.remove('hidden');
                 break;
             case 'hide_overlay':
                 this.overlayEl.classList.add('hidden');
-                this.batteryHeaderEl.classList.add('hidden');  // Zuklappen = Warnung quittiert
                 break;
             case 'preload':
                 // Bild im Browser-Cache vorhalten
@@ -70,9 +72,6 @@ class GaleristDisplay {
                 break;
             case 'set_brightness':
                 this._setBrightness(msg.value);
-                break;
-            case 'battery_warning':
-                this._showBatteryWarning(msg.percent);
                 break;
             case 'blackout':
                 this._setBlackout(msg.on);
@@ -88,10 +87,20 @@ class GaleristDisplay {
         }
     }
 
-    _showBatteryWarning(percent) {
-        document.getElementById('battery-pct').textContent = percent;
-        this.batteryHeaderEl.classList.remove('hidden');   // roter Header oben in der Infobox
-        this.overlayEl.classList.remove('hidden');         // Infobox aufklappen (gepinnt bis Quittung)
+    _setAkku(prozent) {
+        // Akkustand der Fernbedienung als Blase. Kein Wert (FB nicht verbunden oder
+        // keine MAC konfiguriert) → keine Blase, statt eine Null zu erfinden.
+        if (prozent === null || prozent === undefined) {
+            this.akkuEl.className = 'hidden';
+            this.akkuEl.textContent = '';
+            return;
+        }
+        const p = Math.max(0, Math.min(100, parseInt(prozent, 10)));
+        const klasse = p >= 60 ? 'akku-gruen' : (p >= 20 ? 'akku-orange' : 'akku-rot');
+        // Zahl ohne Prozentzeichen: zweistellig, 100 kommt bei dieser FB nicht vor,
+        // und im kleinen Kreis zählt jedes Zeichen.
+        this.akkuEl.textContent = String(p);
+        this.akkuEl.className = klasse;
     }
 
     _setBrightness(value) {
@@ -168,7 +177,9 @@ class GaleristDisplay {
             lines.join('<br>');
 
         // Linke Zahl: stabile, ins XMP gebrannte Katalognummer (nicht die Shuffle-Position).
-        // Rechte Zahl: aktueller Bestand (total = Anzahl JPEGs im Verzeichnis, dynamisch).
+        // Rechte Zahl: aktueller Bestand — total ist die Laenge der Wiedergabeliste, die
+        // aus den Schluesseln des Metadaten-Caches entsteht. Das Bildverzeichnis wird
+        // dafuer NICHT gezaehlt (im Suchmodus ist es entsprechend die Treffermenge).
         const katalogNr = meta.katalog_nr || '';
         document.getElementById('overlay-counter').textContent =
             (katalogNr && total) ? katalogNr + ' / ' + total : '';

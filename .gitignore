@@ -17,19 +17,16 @@ __pycache__/
 
 # Generierte Caches
 app/metadata_cache.json
+galerie_cache.json
+
+# Aufbereitungsergebnis, bis zur Freigabe getrennt von galerie/
+galerie_neu/
+
+# Sichtpruefung der Aufbereitung (laeuft nur auf dem Archiv-Rechner)
+pruefung.php
 
 # Crawler komplett (Korell-Infrastruktur, gehört nicht in public Repo)
 crawler/
-
-# TV-Steuerung (Token/MAC/IP — standortspezifisch, gehört nicht in public Repo)
-app/tools/tizen_tv.py
-app/tools/wol_tv.py
-app/tools/tv-an
-app/tools/tv-aus
-app/tools/tv-token.txt
-
-# Testdaten
-app/exif_test/
 
 # featureconf-Doku (standortspezifisch, gehört nicht in public Repo)
 theframe_servicemenu_featureconf.md

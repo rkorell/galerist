@@ -1,6 +1,6 @@
 # Galerist — Digitaler Bilderrahmen
 
-*Stand: 2026-10-07*
+*Stand: 2026-10-14*
 
 Ersatz für proprietäre digitale Bilderrahmen wie den Netgear Meural Canvas II auf einem Linux-Gerät mit Wayland. Zeigt eine kuratierte Bildersammlung im Vollbild, blendet Metadaten als Museums-Schild ein, lässt sich optional per Bluetooth-HID-Eingabegerät steuern. Liest die Anzeige-Metadaten direkt aus IPTC/XMP der JPEG-Dateien — **autark zur Laufzeit**, keine Datenbank, keine Netzwerk-Abhängigkeit.
 
@@ -11,10 +11,15 @@ Optimiert für RAM-arme Single-Board-Computer (Single-Process-Chromium für Syst
 ```
 galerist/
 ├── deploy.sh                 Rollout von Code (und optional Bildern) auf die Rahmen
+├── admin/                    Werkzeuge des Archiv-Rechners, laufen nie auf einem Rahmen
+│   ├── remove.php            Löschmarker, den die Web-App eines Rahmens aufruft
+│   └── galerie_aufraeumen.sh nächtlicher Aufräumlauf (Cron), löscht die markierten Bilder
 └── app/
     ├── galerist.py            Haupt-Entry, WebSocket, Bildwechsel-Scheduler
     ├── config.py              Loader für config.json
-    ├── metadata_cache.py      IPTC/XMP-Cache, beim Start aus JPEGs gelesen
+    ├── metadata_cache.py      IPTC/XMP-Cache: lesen und erzeugen
+    ├── baue_cache.py          erzeugt den Cache auf dem Archiv-Rechner (nicht auf dem Rahmen)
+    ├── ambient_light.py       MQTT-Mini-Client für die Raumhelligkeit (optional)
     ├── input_handler.py       Optionale BT-Fernbedienung via libevdev
     ├── bt_watcher.py          D-Bus-Watcher, stellt HID-Profil nach Wake/Reboot her
     ├── display_control.py     Display an/aus — Backend wählbar (wlr-randr / HDMI-CEC / xrandr)
@@ -23,10 +28,17 @@ galerist/
     └── tools/decode_remote.py Diagnose-Werkzeug für Input-Devices
 ```
 
+Ein Rahmen ist **autark**: er braucht zur Laufzeit weder Netz noch Datenbank.
+Die Pflege der Sammlung (Beschaffung, Zuschnitt, Metadaten) passiert auf einem
+getrennten Archiv-Rechner und wird per `deploy.sh` ausgeliefert. Dieser Teil der
+Werkzeugkette ist standortspezifisch und nicht Teil des Repos; der Ablauf ist
+unten unter „Woher die Bilder kommen" beschrieben.
+
 ## Voraussetzungen
 
 - Linux mit Display-Server (Wayland **oder** X11) — das Anzeige-Backend wird per Config gewählt (`display_backend`, siehe unten)
 - Python 3.11+, Flask, flask-sock, libevdev (System + Python-Binding), pyudev, Pillow
+- PyGObject (`gi`, GLib-Binding) — der D-Bus-Watcher für das HID-Profil importiert es beim Start; ohne das Paket startet die App nicht, auch ohne Fernbedienung
 - Chromium
 - `wlr-randr` (Wayland) bzw. `xrandr` (X11) — für das Monitor-Backend (Bildsignal an/aus)
 - `cec-utils`/`v4l-utils` (`cec-ctl`) — nur für das Fernseher-Backend (HDMI-CEC), User in Gruppe `video`
@@ -45,16 +57,18 @@ galerist/
 | `overlay_duration_seconds` | wie lange das Metadaten-Overlay sichtbar ist; `0` = kein automatisches Ausblenden (bleibt offen) |
 | `display_backend` | `wlr-randr` (Monitor), `cec` (Fernseher via HDMI-CEC) oder `xrandr` (X11-Legacy) |
 | `display_output` | Ausgang, z. B. `HDMI-A-1` |
-| `display_brightness` | Software-Dimmer 20–100 (Overlay-Deckkraft, kein Hardware-Backlight) |
+| `display_brightness` | Software-Dimmer 20–100 (Overlay-Deckkraft, kein Hardware-Backlight); bei aktiver Automatik nur noch der Startwert |
+| `ambient_brightness_enabled` | Helligkeits-Automatik nach Raumlicht an/aus (Default an) |
+| `ambient_dim_dark`, `ambient_light_t`, `ambient_dim_lit`, `ambient_light_hi`, `ambient_dim_max` | die fünf Anker der Helligkeits-Kennlinie (siehe „Helligkeit nach Raumlicht") |
 | `operating_hours` | Display-Zeiten `on_time`/`off_time` (HH:MM, leer = immer an) |
 | `flask_host`, `flask_port` | Bind-Adresse + Port der Web-App |
 | `input_device` | `null` = Auto-Erkennung; expliziter `/dev/input/eventN` als Override |
 | `frames` | Liste ansteuerbarer Rahmen für die Mehr-Rahmen-Steuerung (je Eintrag `id`, `name`, `host`); zugleich Quelle der erlaubten CORS-Origins |
 | `log_level` | `INFO`, `DEBUG`, `WARNING`, ... |
 
-Nur für das Fernseher-Backend (`display_backend: cec`) relevant: `tv_keepshallow_minutes` / `tv_keepshallow_seconds` (kurzer CEC-Puls im Intervall, damit der TV nicht in nicht-weckbares Deep-Standby fällt). Für eine BT-Fernbedienung mit Akku-Meldung optional: `fb_battery_mac` und `fb_battery_warn_percent`.
+Nur für das Fernseher-Backend (`display_backend: cec`) relevant: `tv_keepshallow_minutes` / `tv_keepshallow_seconds` (kurzer CEC-Puls im Intervall, damit der TV nicht in nicht-weckbares Deep-Standby fällt). Für eine BT-Fernbedienung mit Akku-Meldung optional: `fb_battery_mac`.
 
-Reservierte Schlüssel, die im Schema geführt, aber **derzeit von keinem Code gelesen** werden (Config läuft dem Code voraus): `fb_battery_startup_delay_seconds`, `fb_battery_check_hours` (vorgesehen für einen intervallbasierten Akku-Check statt des Checks beim Einschalten) sowie `db_host` / `db_name` / `db_user` / `db_password` (die App ist zur Laufzeit autark und nutzt die Datenbank nicht). Sie bleiben Teil des Schemas, damit Master- und Produktiv-Config denselben Schlüsselsatz führen.
+Reservierte Schlüssel, die im Schema geführt, aber **von keinem Code gelesen** werden: `fb_battery_startup_delay_seconds`, `fb_battery_check_hours` und `fb_battery_warn_percent` — Überreste des früheren Akku-Watchdogs, den die Anzeige im Infofenster ersetzt hat — sowie `db_host` / `db_name` / `db_user` / `db_password` (die App ist zur Laufzeit autark und nutzt die Datenbank nicht). Sie bleiben Teil des Schemas, damit Master- und Produktiv-Config denselben Schlüsselsatz führen.
 
 ## Anzeige (Backend, Betriebszeiten, Helligkeit)
 
@@ -69,6 +83,38 @@ Ein Wechsel des Backends in der Web-App wirkt **erst nach Service-Neustart** (da
 Die **Betriebszeiten** (`operating_hours`) steuert ein event-getriebener Scheduler, der bis zum nächsten Umschaltpunkt schläft (kein Polling) — genau zwei Schaltvorgänge pro Tag.
 
 Die **Helligkeit** ist ein Software-Dimmer: ein schwarzes Overlay legt sich gamma-korrigiert über das Bild (`opacity = 1 − (v/100)^1.4`, `v` = `display_brightness`, Bereich 20–100). Der Slider in der Web-App wirkt live per WebSocket. Hinweis: bei `display_brightness = 20` ist das Bild ~90 % abgedunkelt und **wirkt wie ausgeschaltet**, obwohl die Anzeige läuft.
+
+### Helligkeit nach Raumlicht (optional)
+
+Ein gemalter Himmel bei Zimmerlicht ist zu hell, derselbe Himmel bei Tageslicht
+zu dunkel. Deshalb kann die Bildhelligkeit dem Raumlicht folgen. Quelle ist ein
+Helligkeitswert, den ein Sensor als retained JSON auf einen MQTT-Broker legt;
+`ambient_light.py` holt ihn mit einem Mini-Client aus der Standardbibliothek —
+kein `paho`, kein `mosquitto_sub`, ein Connect je Zyklus. Broker, Topic und
+Feldname sind **Code-Konstanten**, keine Config: sie ändern sich nicht, und ein
+halb konfigurierter Sensor ist schlimmer als keiner.
+
+- **Takt** 60 s. Ist die Automatik aus, fühlt die Schleife alle 10 s — damit der
+  Live-Punkt im Kurveneditor zügig folgt.
+- **Glättung:** gleitender Median über fünf Messwerte (gegen Wolken), dazu ein
+  Totband von 3 Punkten (gegen Zappeln). Nachgesetzt wird erst darüber.
+- **Kennlinie:** drei Anker, rein lichtgesteuert, keine Uhrzeit.
+  `0 → ambient_dim_dark` (stockdunkel), `ambient_light_t → ambient_dim_lit`
+  (Zimmerlicht), `ambient_light_hi → ambient_dim_max` (voller Tag). Dazwischen
+  linear interpoliert, geklemmt auf das Minimum und Maximum der drei Dimmwerte.
+- **Angewendet** wird nur, wenn die Automatik an ist **und** das Display nicht
+  ausgeschaltet ist. Die Schleife selbst läuft immer, weil sie den Messwert auch
+  an den Kurveneditor schickt.
+- **Gelesen werden die fünf Anker einmal** — beim Start und beim Wieder-Einschalten
+  der Automatik. Eine geänderte Kennlinie greift also nach dem Umschalten des
+  Toggles oder nach einem Dienst-Neustart, nicht sofort.
+- **Fail-safe:** Ist der Broker nicht erreichbar oder fehlt das Feld, bleibt die
+  Helligkeit unverändert. Die Anzeige bleibt damit autark — das Netz ist Komfort,
+  keine Laufzeit-Abhängigkeit.
+
+Bei aktiver Automatik ruht der manuelle Slider; er wird sonst binnen eines Taktes
+überschrieben. Zum Kalibrieren schaltet man die Automatik aus — dann steuert der
+Editor den Schirm direkt, und niemand hält dagegen.
 
 ## Web-App (Steuerung)
 
@@ -85,6 +131,16 @@ Ein Suchpanel filtert die Sammlung nach **Künstler** (Autocomplete über `/api/
 ### Bild aus der Galerie entfernen
 
 Ein Knopf unter der Bildnavigation markiert das gezeigte Bild zum Löschen (Rückfrage mit Titel und Künstler). Markiert wird nur — ein Aufräumlauf auf dem Archiv-Rechner entfernt die Dateien später aus dem Zentralarchiv und von allen Rahmen und setzt das Bild dauerhaft auf „verworfen", so dass künftige Crawls es nicht erneut einspielen. Der Anzeige-Dienst auf den Rahmen ist daran nicht beteiligt (Autarkie). Die Adresse des Endpunkts steht in `static/js/local_config.js` (device-local, nicht im Repo); fehlt die Datei, bleibt der Knopf verborgen.
+
+### Einstellungen
+
+Ein ausklappbares Panel ändert zur Laufzeit: Anzeigedauer je Bild, Dauer des
+Infofensters (`0` = bleibt offen), Helligkeit, Ein- und Ausschaltzeit sowie das
+Anzeige-Backend (Monitor/Fernseher). Dazu die Automatik für die Raumlicht-Regelung
+samt Kurveneditor für die fünf Anker — Ziehen an den Punkten, der weiße Punkt
+zeigt die aktuelle Raumhelligkeit. Gespeichert wird per `POST /api/settings`;
+Backend-Wechsel und Kennlinien-Anker greifen erst nach Dienst-Neustart
+beziehungsweise nach dem Umschalten des Toggles.
 
 ### Service-Steuerung
 
@@ -107,12 +163,64 @@ Wenn der Service als System-Service (nicht als User-Service) läuft, muss die An
 `deploy.sh` verteilt den Code (und auf Wunsch die Bildersammlung) per rsync auf die Rahmen und startet den Dienst neu. `config.json` wird dabei **nie** angefasst (device-local, pro Rahmen verschieden).
 
 ```bash
-./deploy.sh                  # Code auf alle Rahmen, Dienst-Neustart
-./deploy.sh --images         # zusätzlich die Bilder (mit Metadaten-Cache-Rebuild)
-./deploy.sh <rahmen>         # nur einen bestimmten Rahmen
+./deploy.sh                      # Code auf alle Rahmen, Dienst-Neustart
+./deploy.sh --images             # zusätzlich Bilder (gespiegelt) und Metadaten-Cache
+./deploy.sh <rahmen>             # nur einen bestimmten Rahmen
+./deploy.sh --images --trocken   # zeigt nur, was übertragen und gelöscht würde
 ```
 
 Die Rahmen werden über SSH-Aliase angesprochen; die Zielliste steht oben im Script.
+
+### Der Metadaten-Cache wird zentral gebaut
+
+Früher löschte das Deployment den Cache auf dem Rahmen und ließ ihn dort beim
+Start neu aufbauen — also auf dem schwächsten Rechner der Kette, bei 4.200
+Bildern rund 33 Sekunden. Das war Verschwendung, und zwar beweisbar: zwei
+Rahmen, die ihren Cache unabhängig voneinander erzeugt hatten, hatten
+**bitgleiche** Dateien (identische SHA-256). Das muss so sein — der Cache hängt
+ausschließlich an den XMP-Daten der JPEGs, und die Zufallsreihenfolge der
+Anzeige entsteht erst im Arbeitsspeicher des Rahmens. Beide Rahmen zeigen
+also weiterhin Verschiedenes.
+
+`app/baue_cache.py` erzeugt die Datei deshalb **einmal** auf dem Archiv-Rechner
+(unter einer Sekunde), und `deploy.sh` liefert sie als `metadata_cache.json`
+mit. Der Rahmen lädt sie in 0,4 s statt sie zu bauen. Schlägt der Cache-Bau
+fehl, bricht das Deployment ab — ohne Cache kein Bild-Deploy.
+
+`baue_cache.py` benutzt dafür unverändert `metadata_cache.py` über eine
+Zwei-Feld-Ersatzkonfiguration (`image_directory`, `metadata_cache_file`). Damit
+ist das Ergebnis per Konstruktion dasselbe, was ein Rahmen selbst gebaut hätte;
+nachgewiesen über die Prüfsumme. `app/config.json` wird dabei bewusst **nicht**
+gelesen — sie ist gerätespezifisch. Das Script wird vom Deployment
+ausgeschlossen: es ist ein Werkzeug des Archiv-Rechners.
+
+```bash
+python3 app/baue_cache.py --bilder galerie --ziel galerie_cache.json
+python3 app/baue_cache.py --pruefe <SHA-256>   # bricht ab, wenn es nicht stimmt
+```
+
+### Die Bilder werden gespiegelt
+
+`images/` auf dem Rahmen ist ein **Abbild** des Galerie-Masters:
+`rsync -a --delete --delete-excluded`. Ohne `--delete` blieben entfernte Bilder
+und Altlasten auf dem Rahmen liegen. `--delete-excluded` ist dabei nicht
+optional: `--delete` allein **schützt** ausgeschlossene Dateien auf der
+Gegenseite, statt sie zu entfernen.
+
+Weil ein spiegelndes rsync löscht, gibt es `--trocken`. Vor dem ersten Lauf
+gegen einen Rahmen, der länger nicht gespiegelt wurde, gehört er benutzt.
+
+Schlägt das Bild-Deploy fehl, startet der Dienst **nicht** neu — ein Rahmen soll
+nicht auf halb kopierten Bildern weiterlaufen.
+
+### Fehlende Bilddateien
+
+Die Wiedergabeliste entsteht aus den Cache-Schlüsseln; das Bildverzeichnis wird
+nie durchsucht. Damit eine Lücke zwischen Cache und Verzeichnis keine
+Standbild-Pause erzeugt, prüft die App beim Weiterschalten, ob die Datei
+existiert. Fehlt sie, nimmt sie das Bild aus der Wiedergabeliste, protokolliert
+das einmal und zeigt das nächste vorhandene. Eine Konsistenzprüfung beim Start
+braucht es dadurch nicht — ein Loch heilt sich im Betrieb.
 
 ## Bluetooth-Fernbedienung (optional)
 
@@ -120,13 +228,29 @@ Galerist erkennt Bluetooth-HID-Eingabegeräte, die Multimedia-Keys senden — Mi
 
 ### Tasten-Mapping
 
+Zwei-Tasten-Seitenwender (BLE-HID) senden nur `KEY_VOLUMEUP`/`KEY_VOLUMEDOWN` und
+kennen **kein** Auto-Repeat beim Halten. Für sie unterscheidet der Handler
+**kurz und lang** anhand der Druckdauer; entschieden wird beim **Loslassen**,
+ohne Timer und ohne Polling. Schwelle 0,5 s — gemessen liegt ein kurzer Druck bei
+≤ 0,3 s, ein langer bei ≥ 1,6 s, die Schwelle sitzt also im Leerraum dazwischen.
+
+| Taste | kurz (< 0,5 s) | lang (≥ 0,5 s) |
+|---|---|---|
+| `KEY_VOLUMEUP` | Infofenster einblenden | vorheriges Bild |
+| `KEY_VOLUMEDOWN` | Infofenster ausblenden | nächstes Bild |
+
+Nebenwirkung der Geste: Diese beiden Tasten lösen beim Loslassen aus, nicht beim
+Drücken. Alle übrigen Tasten feuern unverändert sofort:
+
 | Keycode | App-Aktion |
 |---|---|
-| `KEY_VOLUMEUP` | Metadaten-Overlay einblenden |
 | `KEY_NEXTSONG` | nächstes Bild |
-| `KEY_VOLUMEDOWN` | Overlay ausblenden |
 | `KEY_PREVIOUSSONG` | vorheriges Bild |
 | `KEY_PLAYPAUSE` | Bildwechsel pausieren |
+
+Am Kiosk-Fenster selbst wirken zusätzlich Pfeiltasten (links/rechts blättern,
+oben/unten Infofenster) und die Leertaste (pausieren) — praktisch bei
+angeschlossener Tastatur und während der Entwicklung.
 
 ### Pairing
 
@@ -163,9 +287,22 @@ BlueZ stellt nach Reboot/Wake zwar die BT-Schicht zu paired+trusted Devices her 
 
 `bt_watcher` und `input_handler` arbeiten unabhängig — ein D-Bus-Subscriber, ein udev-Subscriber, kein Sync-Event zwischen ihnen.
 
-### Akku-Warnung (optional)
+### Akkustand im Infofenster (optional)
 
-Ist in der Config eine `fb_battery_mac` hinterlegt, liest die App den Akkustand der Fernbedienung aus dem BlueZ Battery Service (`bluetoothctl info`) und blendet bei Unterschreiten von `fb_battery_warn_percent` (Default 20 %) eine Warnung im Overlay ein.
+Ist in der Config eine `fb_battery_mac` hinterlegt, liest die App den Akkustand der
+Fernbedienung aus dem BlueZ Battery Service (`bluetoothctl info`) — **bei jedem Öffnen
+des Infofensters**, und zeigt ihn dort als farbige Blase in der unteren rechten Ecke:
+grün ab 60 %, orange ab 20 %, darunter rot.
+
+Das ist bewusst keine Warnung mit Schwelle, Push und Quittung mehr. Die Abfrage kostet
+gemessen 37 ms auf einem Pi 4B und 98 ms auf einem Pi 3B+ und fällt neben der
+Gestenschwelle der Fernbedienung nicht auf. Damit braucht es keinen Prüfzeitpunkt: Wer
+das Fenster öffnet, hält die Fernbedienung in der Hand, sie ist also verbunden — und
+`bluetoothctl` liefert den Wert ohnehin **nur bei bestehender Verbindung**. Fehlt der
+Wert, fehlt die Blase; eine erfundene Null wäre schlechter als keine Angabe.
+
+Der Wert ist ganzzahlig. Das GATT-Merkmal *Battery Level* ist ein Byte mit 0–100 Prozent
+— eine Stelle hinter dem Komma gibt es dort nicht.
 
 ### Diagnose-Tool: `decode_remote.py`
 
@@ -178,9 +315,69 @@ Schreibt parallel in ein Logfile. Hilft bei FB-Tausch oder Auto-Detect-Problemen
 
 ## Bildersammlung
 
-JPEGs mit IPTC/XMP-Metadaten. Gelesene Felder: `dc:Creator`, `dc:Title`, `photoshop:DateCreated`, `dc:Description`, `photoshop:Source`, `photoshop:City`, `dc:Identifier`. Die App liest die Metadaten beim ersten Start und persistiert einen JSON-Cache; Folgestarts sind schnell.
+JPEGs mit IPTC/XMP-Metadaten. Gelesene Felder: `dc:Creator`, `dc:Title`, `photoshop:DateCreated`, `dc:Description`, `photoshop:Source`, `photoshop:City`, `dc:Identifier`.
 
-Das Feld `dc:Identifier` trägt eine **stabile Katalognummer** je Bild. Sie wird im Infofenster als linke Zahl des Zählers angezeigt (`Katalognummer / Bestand`) und bleibt über Neustarts hinweg konstant an dasselbe Bild gebunden — im Gegensatz zur früheren Anzeige, die die zufällige Position im gemischten Durchlauf zeigte und bei jedem Start wieder bei 1 begann. Die rechte Zahl (`Bestand`) ermittelt die App dynamisch aus der Anzahl der JPEGs im Verzeichnis.
+Der Titel steht **zweisprachig** in `dc:Title`: `x-default` trägt den deutschen
+Titel, `lang="en"` den Originaltitel des Werks. Die Anzeige nimmt den deutschen,
+die Suche findet beide.
+
+Gelesen werden die Metadaten nicht aus den JPEGs, sondern aus
+`metadata_cache.json`, die das Deployment mitliefert (siehe „Deployment").
+Fehlt die Datei, liest die App ersatzweise alle JPEGs selbst und schreibt den
+Cache danach — auf schwacher Hardware kostet das rund 8 ms je Bild.
+
+Das Feld `dc:Identifier` trägt eine **stabile Katalognummer** je Bild. Sie wird im Infofenster als linke Zahl des Zählers angezeigt (`Katalognummer / Bestand`) und bleibt über Neustarts hinweg konstant an dasselbe Bild gebunden — im Gegensatz zur früheren Anzeige, die die zufällige Position im gemischten Durchlauf zeigte und bei jedem Start wieder bei 1 begann. Die rechte Zahl (`Bestand`) ist die Länge der Wiedergabeliste, also die Zahl der Einträge im Metadaten-Cache; im Suchmodus entsprechend die Treffermenge. Das Bildverzeichnis wird dafür **nicht** gezählt.
+
+## Woher die Bilder kommen
+
+Die Beschaffung ist nicht Teil dieses Repos — sie ist standortspezifisch und
+hängt an einer Datenbank. Der Ablauf, nach dem die hier gezeigte Sammlung
+entstanden ist, in der Reihenfolge der Arbeitsschritte:
+
+1. **Aufzählen.** Wikidata per SPARQL nach Gemälden fragen, die Maße (P2048 /
+   P2049) mitgeliefert bekommen und nur nach **Format** sieben: 16:9 im
+   Querformat. Kein inhaltlicher Filter — ein früherer Lauf hatte das Genre
+   (P136) zur Pflicht gemacht und sah damit nur 7 % des Bestands.
+2. **Abgleichen** gegen die vorhandene Sammlung, damit nichts doppelt kommt.
+3. **Vorschaubilder holen** und zu Kontaktbögen à 50 Bildern montieren.
+4. **Sichten.** Eine Bildbewertung vergibt je Bild einen Rang — sie ist
+   ausdrücklich **Vorsortierung, kein Filter**.
+5. **Kuratieren.** Die Entscheidung „rein" oder „raus" trifft ein Mensch, Bogen
+   für Bogen. Die Ablehnungen bleiben in der Datenbank stehen, damit ein
+   späterer Lauf sie nicht erneut vorlegt.
+6. **Metadaten holen.** Künstler, Entstehungsjahr, Material, Maße, Sammlung und
+   Standort aus Wikidata (P170, P571, P186, P2048/P2049, P195, P276).
+7. **Bilder in Anzeigequalität laden.**
+8. **Bilderrahmen im Bild erkennen.** Viele Museumsfotografien zeigen den
+   Rahmen mit. Erkannt wird er über den **Helligkeitssprung** an allen vier
+   Kanten (mindestens das Achtfache des Kantenrauschens). Der Rahmen kommt
+   immer weg; wird das Bild dadurch kleiner als 1920×1080, wird hochgerechnet.
+9. **Zuschneiden** auf genau 1920×1080: auf Deckung skalieren
+   (`max(1920/b, 1080/h)`), dann aus der Mitte beschneiden. Dazu ein
+   Vorschaubild 120×68 für den Filmstreifen.
+10. **Metadaten brennen.** `exiftool` schreibt IPTC/XMP in die JPEGs —
+    unbedingt mit `-overwrite_original`, sonst legt es neben jeder Datei eine
+    `.jpg_original` ab.
+11. **Ausliefern** mit `deploy.sh --images`.
+
+### Umgang mit Wikimedia Commons
+
+Zwei Dinge, die Arbeit kosten, wenn man sie nicht weiß:
+
+- Commons liefert Vorschaubilder nur in **festen Breiten** (20, 40, 60, 120,
+  250, 330, 500, 960, 1280, 1920, 3840 px). Jede andere Breite beantwortet der
+  Server mit HTTP 400; über `Special:FilePath` wird auf die nächstgrößere
+  aufgerundet.
+- Ein Bild in 3840 px dauert 4–5 Sekunden, davon bis zu 4,5 Sekunden
+  **Rechenzeit des Bildskalierers auf Commons-Seite** — jede Anfrage ist ein
+  Cache-Miss. Das ist keine Frage der eigenen Leitung und lässt sich von außen
+  nicht beschleunigen. Mehr Parallelität wäre nur ein Verstoß gegen die
+  Bot-Etikette (serielle Zugriffe, 1–2 Verbindungen, etwa ein Cache-Miss pro
+  Sekunde, User-Agent mit Kontaktadresse).
+
+Beim Prüfen heruntergeladener Bilder genügt `Image.verify()` von Pillow
+**nicht** — es lässt abgeschnittene Dateien durch. Nur `Image.load()` liest die
+Bilddaten wirklich und fällt dabei auf die Nase.
 
 ## Lizenz
 
