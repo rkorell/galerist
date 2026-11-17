@@ -66,7 +66,7 @@ unten unter „Woher die Bilder kommen" beschrieben.
 | `frames` | Liste ansteuerbarer Rahmen für die Mehr-Rahmen-Steuerung (je Eintrag `id`, `name`, `host`); zugleich Quelle der erlaubten CORS-Origins |
 | `log_level` | `INFO`, `DEBUG`, `WARNING`, ... |
 
-Nur für das Fernseher-Backend (`display_backend: cec`) relevant: `tv_keepshallow_minutes` / `tv_keepshallow_seconds` (kurzer CEC-Puls im Intervall, damit der TV nicht in nicht-weckbares Deep-Standby fällt). Für eine BT-Fernbedienung mit Akku-Meldung optional: `fb_battery_mac`.
+Nur für das Fernseher-Backend (`display_backend: cec`) relevant: `tv_keepshallow_minutes` / `tv_keepshallow_seconds` / `tv_keepshallow_lead_minutes` (kurzer CEC-Puls im Intervall, damit der TV nicht in nicht-weckbares Deep-Standby fällt; die Pulse sind rückwärts vom Einschaltpunkt getaktet, der letzte liegt `tv_keepshallow_lead_minutes` — Default 60 — vor dem Wecken). Für eine BT-Fernbedienung mit Akku-Meldung optional: `fb_battery_mac`.
 
 Reservierte Schlüssel, die im Schema geführt, aber **von keinem Code gelesen** werden: `fb_battery_startup_delay_seconds`, `fb_battery_check_hours` und `fb_battery_warn_percent` — Überreste des früheren Akku-Watchdogs, den die Anzeige im Infofenster ersetzt hat — sowie `db_host` / `db_name` / `db_user` / `db_password` (die App ist zur Laufzeit autark und nutzt die Datenbank nicht). Sie bleiben Teil des Schemas, damit Master- und Produktiv-Config denselben Schlüsselsatz führen.
 
@@ -75,7 +75,7 @@ Reservierte Schlüssel, die im Schema geführt, aber **von keinem Code gelesen**
 Das Anzeige-Backend ist **bewusst config-gesteuert** (`display_backend`), keine Auto-Erkennung — ein zickiger CEC-Poll könnte den Modus sonst für den Tag verstellen:
 
 - **`wlr-randr` (Monitor):** schaltet das Bildsignal an/aus (`--on`/`--off`).
-- **`cec` (Fernseher):** schaltet den TV per HDMI-CEC in Standby bzw. weckt ihn (`cec-ctl`). Der Pi-HDMI-Ausgang bleibt dabei **immer an** — CEC wirkt nur bei aktivem Ausgang; würde er abgeschaltet, risse die CEC-Leitung ab. Manche Fernseher fallen aus stundenlangem Standby in ein nicht mehr per CEC weckbares Deep-Standby; dagegen hält ein kurzer Keep-shallow-Puls (`tv_keepshallow_*`) den TV flach.
+- **`cec` (Fernseher):** schaltet den TV per HDMI-CEC in Standby bzw. weckt ihn (`cec-ctl`). Der Pi-HDMI-Ausgang bleibt dabei **immer an** — CEC wirkt nur bei aktivem Ausgang; würde er abgeschaltet, risse die CEC-Leitung ab. Manche Fernseher fallen aus stundenlangem Standby in ein nicht mehr per CEC weckbares Deep-Standby; dagegen hält ein kurzer Keep-shallow-Puls (`tv_keepshallow_*`) den TV flach. Die Pulse liegen fest an den Betriebszeiten (Einschaltpunkt − Vorlauf − k·Intervall, nur in der Off-Zeit), sodass kein Puls mit dem Einschalten kollidiert; vor dem Standby prüft der Puls erneut, ob die Betriebszeit inzwischen begonnen hat.
 - **`xrandr`:** X11-Fallback (Legacy).
 
 Ein Wechsel des Backends in der Web-App wirkt **erst nach Service-Neustart** (das Backend wird beim App-Start gelesen).

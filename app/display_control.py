@@ -7,8 +7,10 @@
 # Modified: 2026-07-23 - Neu: seconds_until_next_boundary() fuer event-getriebenen Scheduler (kein 60-s-Polling mehr)
 # Modified: 2026-08-01 - Neu: CEC-Backend (display_backend=cec) fuer Fernseher — Standby/Wake per cec-ctl, Pi-Ausgang bleibt an
 # Modified: 2026-08-02 - Neu: cec_wake()/cec_standby() fuer Keep-shallow-Puls (ohne display_on-Aenderung)
+# Modified: 2026-11-17 10:15 - Neu: next_keepshallow_pulse() — Keep-shallow-Pulse rueckwaerts vom Einschaltpunkt getaktet statt freilaufend
 
 import logging
+import math
 import os
 import subprocess
 from datetime import datetime, time, timedelta
@@ -20,6 +22,32 @@ logger = logging.getLogger(__name__)
 CEC_DEVICE = '/dev/cec0'
 CEC_TV_ADDR = '0'
 CEC_PHYS_ADDR_FALLBACK = '4.0.0.0'
+
+
+def next_keepshallow_pulse(now_ts: float, on_time: time, off_time: time,
+                           interval_s: float, lead_s: float) -> float | None:
+    """Zeitpunkt (Epoch) des nächsten Keep-shallow-Pulses, oder None.
+
+    Die Pulse liegen rückwärts vom nächsten Einschaltpunkt: on − lead − k·interval
+    (k = 0, 1, …), solange sie nach dem Off-Beginn davor liegen. Der letzte Puls
+    endet damit immer lead vor dem Wecken, und kein Abstand ist länger als interval.
+    Gerechnet wird in Epoch-Sekunden, damit die Abstände auch an den Tagen der
+    Zeitumstellung echte Sekunden sind. on == off gilt als 24-h-Off-Fenster
+    (check_operating_hours ist dann immer aus).
+    """
+    now_dt = datetime.fromtimestamp(now_ts)
+    on_dt = now_dt.replace(hour=on_time.hour, minute=on_time.minute, second=0, microsecond=0)
+    if on_dt <= now_dt:
+        on_dt += timedelta(days=1)
+    off_dt = on_dt.replace(hour=off_time.hour, minute=off_time.minute)
+    if off_dt >= on_dt:
+        off_dt -= timedelta(days=1)
+    base = on_dt.timestamp() - lead_s
+    lower = max(off_dt.timestamp(), now_ts)
+    if base <= lower:
+        return None
+    k = math.ceil((base - lower) / interval_s) - 1
+    return base - k * interval_s
 
 
 class DisplayControl:

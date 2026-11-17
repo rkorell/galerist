@@ -25,6 +25,7 @@
 # Modified: 2026-10-04 - Bildwechsel auf Uhrzeit-Raster (Vielfache von interval ab Mitternacht) statt fortgezaehltem Timer; Rahmen laufen dadurch synchron, manuelles Blaettern kehrt ins Raster zurueck (Mindestabstand 60 s)
 # Modified: 2026-10-11 - Kommentare berichtigt: Kennlinien-Keys statt der toten ambient_light_min/max; Bildzahl aus dem Chromium-Cache-Kommentar entfernt
 # Modified: 2026-10-14 - FB-Akku: Watchdog, Schwellenwarnung, fleet-notify-Push und Quittung entfallen; der Akkustand wird bei jedem Oeffnen der Infobox gelesen und mit show_overlay mitgeschickt
+# Modified: 2026-11-17 10:15 - Keep-shallow: Pulse rueckwaerts vom Einschaltpunkt getaktet (letzter Puls tv_keepshallow_lead_minutes vor dem Wecken, keine Drift); vor cec_standby() erneut display_on pruefen
 
 import json
 import logging
@@ -44,7 +45,7 @@ from flask_sock import Sock, ConnectionClosed
 import ambient_light
 from config import Config
 from metadata_cache import MetadataCache
-from display_control import DisplayControl
+from display_control import DisplayControl, next_keepshallow_pulse
 from input_handler import InputHandler
 from bt_watcher import BTHidWatcher
 
@@ -339,6 +340,11 @@ class GaleristApp:
         schlafen, damit der Standby-Timer die Deep-Standby-Schwelle nie erreicht
         (sonst ist er morgens nicht mehr weckbar). Nur bei display_backend='cec'.
 
+        Die Pulse sind an die Betriebszeiten gekoppelt (next_keepshallow_pulse):
+        rückwärts vom Einschaltpunkt im Abstand interval, der letzte lead vor dem
+        Wecken. Geschlafen wird in Stücken von höchstens 600 s, danach wird neu
+        gerechnet — so fängt die Schleife Uhrsprünge (NTP nach dem Boot) ab.
+
         Kein Overlay-Handling hier — das Schwarz-Overlay liegt in der Off-Zeit ohnehin
         an (an den Betriebsstunden-Übergängen gesetzt), sodass die Pulse unsichtbar bleiben.
         """
@@ -346,23 +352,50 @@ class GaleristApp:
             return
         interval = getattr(self.config, 'tv_keepshallow_minutes', 120) * 60
         hold = getattr(self.config, 'tv_keepshallow_seconds', 30)
+        lead = getattr(self.config, 'tv_keepshallow_lead_minutes', 60) * 60
         if interval <= 0:
             return
+        try:
+            hours = self.config.operating_hours
+            on_time = DisplayControl._parse_time(hours['on_time'])
+            off_time = DisplayControl._parse_time(hours['off_time'])
+        except Exception as e:
+            logger.warning("Keep-shallow inaktiv: Betriebszeiten nicht lesbar (%s)", e)
+            return
+        max_sleep = 600
 
         def loop():
-            time.sleep(interval)
+            announced = None
             while True:
                 try:
+                    nxt = next_keepshallow_pulse(time.time(), on_time, off_time, interval, lead)
+                    if nxt != announced:
+                        announced = nxt
+                        if nxt is None:
+                            logger.info("Keep-shallow: kein Puls bis zum Einschaltpunkt")
+                        else:
+                            logger.info("Keep-shallow: nächster Puls %s",
+                                        time.strftime('%H:%M', time.localtime(nxt)))
+                    if nxt is None:
+                        time.sleep(max_sleep)
+                        continue
+                    wait = nxt - time.time()
+                    if wait > 0:
+                        time.sleep(min(wait, max_sleep))
+                        continue
                     # Nur wenn der TV gerade AUS sein soll (Betriebsstunden 'off').
-                    # Overlay liegt in der Off-Zeit ohnehin schwarz an (Betriebsstunden-Übergang).
                     if self.display_control.display_on is False:
                         logger.info("Keep-shallow: TV kurz wecken (Deep-Standby vermeiden)")
                         self.display_control.cec_wake()
                         time.sleep(hold)
-                        self.display_control.cec_standby()
+                        # Während hold kann der Scheduler eingeschaltet haben — dann kein Standby.
+                        if self.display_control.display_on is False:
+                            self.display_control.cec_standby()
+                        else:
+                            logger.info("Keep-shallow: Betriebszeit begonnen, Standby übersprungen")
                 except Exception as e:
                     logger.error("Keep-shallow Fehler: %s", e)
-                time.sleep(interval)
+                    time.sleep(60)
 
         threading.Thread(target=loop, daemon=True, name='TVKeepShallow').start()
 
