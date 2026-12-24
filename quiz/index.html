@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!-- (c) Dr. Ralf Korell, 2026 -->
+<!-- Galerist-Quiz — Bilder der Galerie datieren und ihren Kuenstler raten -->
+<!-- Modified: 2026-12-24 12:40 - Erstellt (Login/Registrieren, Spielart, Raten, Aufloesung, Topf, Einstellungen; DE/EN/IT) -->
+<!-- Modified: 2026-12-24 13:30 - Querformat: Bild per Tipp bildschirmfuellend (Overlay #zoom) -->
+<!-- Modified: 2026-12-24 13:45 - Kopfzeile: angemeldeter Spieler mit Abmelde-Knopf (#user-chip) -->
+<!-- Modified: 2026-12-24 13:55 - Serien-Anzeige (Flamme) aus der Statuszeile entfernt -->
+<!-- Modified: 2026-12-24 14:05 - "Hallo <Name>" und "beste Serie" entfernt -->
+<!-- Modified: 2026-12-24 15:50 - Hinweisfeld #toast fuer Server-/Verbindungsfehler -->
+<!-- Modified: 2026-12-24 16:50 - "Passwort vergessen?" auf der Anmeldeseite (#forgot-btn) -->
+<!-- Modified: 2026-12-24 17:00 - Tooltip des Theme-Knopfs kommt aus der Sprachdatei -->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0f">
+<title>Art-Quiz</title>
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+
+<header class="header">
+    <div class="logo">
+        <img src="img/rk_wolf.png" alt="RK" onerror="this.style.display='none'">
+        <span class="logo-text">ART-QUIZ</span>
+    </div>
+    <div class="header-right">
+        <div class="flags">
+            <button class="flag active" data-lang="de" title="Deutsch">
+                <svg viewBox="0 0 5 3"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg>
+            </button>
+            <button class="flag" data-lang="en" title="English">
+                <svg viewBox="0 0 60 30"><clipPath id="uk"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></svg>
+            </button>
+            <button class="flag" data-lang="it" title="Italiano">
+                <svg viewBox="0 0 3 2"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg>
+            </button>
+        </div>
+        <button id="theme-toggle" class="theme-toggle"></button>
+        <button id="user-chip" class="user-chip" hidden>👤 <span id="user-name"></span> ⏻</button>
+    </div>
+</header>
+
+<main class="main" id="main">
+
+    <!-- ============ ANMELDEN / REGISTRIEREN ============ -->
+    <section class="screen" id="s-login">
+        <img class="login-wolf" src="img/wolf.png" alt="">
+        <div class="login-title">ART-QUIZ</div>
+        <p class="login-sub" data-i18n="login_sub"></p>
+        <form class="card" id="auth-form" autocomplete="on">
+            <div class="seg" id="auth-tabs">
+                <button type="button" class="on" data-tab="login" data-i18n="tab_login"></button>
+                <button type="button" data-tab="register" data-i18n="tab_register"></button>
+            </div>
+            <input class="input" id="auth-name" name="username" autocomplete="username" data-i18n-ph="user" required>
+            <input class="input" id="auth-pass" name="password" type="password" autocomplete="current-password" data-i18n-ph="pass" required>
+            <input class="input" id="auth-pass2" type="password" autocomplete="new-password" data-i18n-ph="pass2" hidden>
+            <div class="error" id="auth-error"></div>
+            <button type="submit" class="btn btn-primary" id="auth-btn" data-i18n="login_btn"></button>
+            <button type="button" class="link-btn" id="forgot-btn" data-i18n="forgot_link"></button>
+        </form>
+    </section>
+
+    <!-- ============ SPIELART ============ -->
+    <section class="screen" id="s-mode">
+        <h2 data-i18n="mode_title"></h2>
+        <div class="card mode-card" data-mode="jahr"><span class="mode-ico">📅</span><div><b data-i18n="mode_year"></b><div class="muted" data-i18n="mode_year_sub"></div></div></div>
+        <div class="card mode-card" data-mode="kuenstler"><span class="mode-ico">🎨</span><div><b data-i18n="mode_artist"></b><div class="muted" data-i18n="mode_artist_sub"></div></div></div>
+        <div class="card mode-card" data-mode="beides"><span class="mode-ico">🏆</span><div><b data-i18n="mode_both"></b><div class="muted" data-i18n="mode_both_sub"></div></div></div>
+        <div class="card" id="choice-opt">
+            <div class="setting">
+                <label><span data-i18n="artist_how"></span><small data-i18n="artist_how_sub"></small></label>
+                <div class="seg" id="choice-seg"><button data-v="1" data-i18n="with_choice"></button><button data-v="0" data-i18n="without_choice"></button></div>
+            </div>
+        </div>
+        <button class="btn btn-primary" id="start-btn" data-i18n="start"></button>
+    </section>
+
+    <!-- ============ RATEN ============ -->
+    <section class="screen split" id="s-play">
+        <div class="pane-img"><img class="painting" id="play-img" alt=""></div>
+        <div class="pane-ctrl">
+            <div class="statusbar">
+                <span class="pill timer" id="timer-pill" hidden>⏱ <b id="timer">30</b></span>
+                <span class="pill">🧺 <b id="pot-count"></b></span>
+            </div>
+            <div class="card" id="artist-box">
+                <div class="muted center" data-i18n="q_artist" style="margin-bottom:0.6rem"></div>
+                <div class="choices" id="artist-choices"></div>
+                <input class="input" id="artist-input" data-i18n-ph="artist_ph" autocomplete="off">
+            </div>
+            <div class="card year-box" id="year-box">
+                <div class="muted" data-i18n="question"></div>
+                <div class="year-big" id="year">1800</div>
+                <div class="year-epoch" id="epoch"></div>
+                <input type="range" class="slider" id="slider" min="1500" max="2000" value="1800">
+                <div class="slider-scale"><span>1500</span><span>1600</span><span>1700</span><span>1800</span><span>1900</span><span>2000</span></div>
+                <div class="nudge">
+                    <button data-d="-10">−10</button><button data-d="-1">−1</button>
+                    <button data-d="1">+1</button><button data-d="10">+10</button>
+                </div>
+            </div>
+            <div class="hint-row">
+                <button class="hint-btn" data-hint="jahrhundert">💡 <span data-i18n="hint_century"></span></button>
+                <button class="hint-btn" data-hint="kuenstler">💡 <span data-i18n="hint_artist"></span></button>
+                <button class="hint-btn" data-hint="titel">💡 <span data-i18n="hint_title"></span></button>
+            </div>
+            <div class="muted hint-out" id="hint-out"></div>
+            <div class="btn-row">
+                <button class="btn" id="skip-btn" data-i18n="skip"></button>
+                <button class="btn btn-primary" style="flex:2" id="submit-btn" data-i18n="submit"></button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ AUFLÖSUNG ============ -->
+    <section class="screen split" id="s-result">
+        <div class="pane-img"><img class="painting" id="res-img" alt=""></div>
+        <div class="pane-ctrl">
+            <div class="card verdict">
+                <div class="verdict-emoji" id="v-emoji"></div>
+                <div class="verdict-title" id="v-title"></div>
+                <div class="verdict-text" id="v-text"></div>
+                <div class="timeline" id="timeline"></div>
+                <div class="artist-verdict" id="v-artist"></div>
+                <div class="pot-status" id="v-status"></div>
+                <div class="tip-ask" id="tip-ask" hidden>
+                    <div data-i18n="tip_ask"></div>
+                    <div class="btn-row">
+                        <button class="btn" data-zaehlen="0" data-i18n="no"></button>
+                        <button class="btn btn-primary" data-zaehlen="1" data-i18n="yes"></button>
+                    </div>
+                </div>
+            </div>
+            <div class="card work" id="work"></div>
+            <div class="wolf-says">
+                <img src="img/wolf.png" alt="">
+                <div class="bubble" id="wolf-bubble"></div>
+            </div>
+            <button class="btn btn-primary" id="next-btn" data-i18n="next"></button>
+        </div>
+    </section>
+
+    <!-- ============ TOPF LEER ============ -->
+    <section class="screen" id="s-empty">
+        <img class="login-wolf" src="img/wolf.png" alt="">
+        <h2 data-i18n="pot_empty_title"></h2>
+        <p class="login-sub" data-i18n="pot_empty_text"></p>
+    </section>
+
+    <!-- ============ TOPF ============ -->
+    <section class="screen" id="s-pot">
+        <div class="card">
+            <h2 data-i18n="album_title"></h2>
+            <div class="muted pot-line">📅 <span data-i18n="part_year"></span>: <b id="pot-year"></b> <span data-i18n="still_in_pot"></span> · <span id="done-year"></span> <span data-i18n="done"></span></div>
+            <div class="progress"><div id="bar-year"></div></div>
+            <div class="muted pot-line">🎨 <span data-i18n="part_artist"></span>: <b id="pot-artist"></b> <span data-i18n="still_in_pot"></span> · <span id="done-artist"></span> <span data-i18n="done"></span></div>
+            <div class="progress"><div id="bar-artist"></div></div>
+            <div class="muted pot-line" data-i18n="pot_goal"></div>
+        </div>
+        <div class="stats-grid">
+            <div class="stat"><b id="st-played">0</b><span data-i18n="st_played"></span></div>
+            <div class="stat"><b id="st-avg">–</b><span data-i18n="st_avg"></span></div>
+        </div>
+        <div class="card">
+            <div class="muted" style="margin-bottom:0.6rem" data-i18n="badges"></div>
+            <div class="badges" id="badges"></div>
+        </div>
+    </section>
+
+    <!-- ============ EINSTELLUNGEN ============ -->
+    <section class="screen" id="s-settings">
+        <div class="card">
+            <h2 data-i18n="settings"></h2>
+            <div class="setting">
+                <label><span data-i18n="set_tol"></span><small data-i18n="set_tol_sub"></small></label>
+                <div class="seg" data-set="toleranz"><button data-v="5">±5</button><button data-v="10">±10</button><button data-v="25">±25</button></div>
+            </div>
+            <div class="setting">
+                <label><span data-i18n="set_range"></span><small data-i18n="set_range_sub"></small></label>
+                <div class="seg" data-set="epoche"><button data-v="alle" data-i18n="all"></button><button data-v="vor1800" data-i18n="before1800"></button><button data-v="ab1800" data-i18n="from1800"></button></div>
+            </div>
+            <div class="setting">
+                <label><span data-i18n="set_timer"></span><small data-i18n="set_timer_sub"></small></label>
+                <div class="seg" data-set="timer"><button data-v="0" data-i18n="off"></button><button data-v="30">30 s</button></div>
+            </div>
+        </div>
+        <div class="card">
+            <h2 data-i18n="shuffle_title"></h2>
+            <p class="muted" style="margin:0.4rem 0 0.9rem" data-i18n="shuffle_sub"></p>
+            <div class="btn-col">
+                <button class="btn" data-refill="jahr" data-i18n="refill_year"></button>
+                <button class="btn" data-refill="kuenstler" data-i18n="refill_artist"></button>
+                <button class="btn btn-danger" data-refill="alle" data-i18n="shuffle_all"></button>
+            </div>
+        </div>
+        <button class="btn" id="logout-btn" data-i18n="logout"></button>
+    </section>
+
+</main>
+
+<!-- Bild gross (Querformat, Tipp auf das Bild) -->
+<div class="zoom" id="zoom" hidden><img id="zoom-img" alt=""></div>
+
+<!-- Hinweis bei Serverfehler / keiner Verbindung -->
+<div class="toast" id="toast" hidden></div>
+
+<nav class="nav" id="nav" hidden>
+    <button data-s="mode">🧭<span data-i18n="nav_mode"></span></button>
+    <button data-s="play">🎨<span data-i18n="nav_play"></span></button>
+    <button data-s="pot">🧺<span data-i18n="nav_pot"></span></button>
+    <button data-s="settings">⚙️<span data-i18n="nav_settings"></span></button>
+</nav>
+
+<script src="quiz.js"></script>
+</body>
+</html>

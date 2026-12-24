@@ -1,0 +1,257 @@
+/* (c) Dr. Ralf Korell, 2026
+   Galerist-Quiz — Stylesheet (Farben und Formen der Galerist-Web-App)
+   Modified: 2026-12-24 12:30 - Erstellt; Hochformat gestapelt, Querformat Bild links / Steuerung rechts
+   Modified: 2026-12-24 13:30 - Querformat: Bild per Tipp bildschirmfuellend (.zoom)
+   Modified: 2026-12-24 13:45 - Kopfzeile: angemeldeter Spieler mit Abmelde-Knopf (.user-chip)
+   Modified: 2026-12-24 13:55 - Serien-Anzeige (.streak) entfernt
+   Modified: 2026-12-24 14:05 - Statistik zweispaltig (beste Serie entfernt)
+   Modified: 2026-12-24 14:20 - Querformat: Bild fuellt die Spaltenbreite statt sich nach der Fensterhoehe zu richten
+   Modified: 2026-12-24 15:50 - Hinweisfeld .toast fuer Server-/Verbindungsfehler
+   Modified: 2026-12-24 16:50 - Textknopf .link-btn ("Passwort vergessen?") */
+
+:root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #12121a;
+    --bg-card: #1a1a25;
+    --text-primary: #f0f0f5;
+    --text-secondary: #a0a0b0;
+    --text-muted: #606070;
+    --accent: #4a90d9;
+    --accent-glow: rgba(74, 144, 217, 0.3);
+    --border-color: #2a2a3a;
+    --shadow-color: rgba(0, 0, 0, 0.5);
+    --good: #3fb08a;
+    --warm: #e0a040;
+    --bad: #c05050;
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.25s ease;
+    --header-h: 64px;
+    --nav-h: 58px;
+}
+[data-theme="light"] {
+    --bg-primary: #f5f5f8;
+    --bg-secondary: #e8e8ed;
+    --bg-card: #ffffff;
+    --text-primary: #1a1a25;
+    --text-secondary: #505060;
+    --text-muted: #909098;
+    --border-color: #d0d0d8;
+    --shadow-color: rgba(0, 0, 0, 0.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg-primary); color: var(--text-primary);
+    min-height: 100dvh; display: flex; flex-direction: column;
+}
+body.with-nav { padding-bottom: var(--nav-h); }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* === Header (wie Galerist) === */
+.header {
+    height: var(--header-h); background: var(--bg-secondary); border-bottom: 1px solid var(--border-color);
+    padding: 0 1rem; display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 10px var(--shadow-color); gap: 0.5rem; flex-shrink: 0;
+}
+.logo { display: flex; align-items: center; gap: 0.5rem; }
+.logo img { height: 46px; width: 72px; }
+.logo-text { font-size: 1.1rem; font-weight: 700; color: var(--text-secondary); letter-spacing: 2px; }
+.header-right { display: flex; align-items: center; gap: 0.5rem; }
+.flags { display: flex; gap: 4px; }
+.flag {
+    width: 30px; height: 20px; border-radius: 3px; overflow: hidden; cursor: pointer;
+    border: 2px solid transparent; opacity: 0.45; padding: 0; background: none;
+    transition: all var(--transition-fast);
+}
+.flag svg { width: 100%; height: 100%; display: block; }
+.flag.active { opacity: 1; border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.theme-toggle {
+    background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 50%;
+    width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 1.05rem;
+}
+
+.user-chip {
+    background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px;
+    height: 38px; padding: 0 0.7rem; cursor: pointer; font-size: 0.85rem; white-space: nowrap;
+    max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis;
+}
+/* Hochkant ist die Kopfzeile schmal: angemeldet entfaellt der Schriftzug neben dem Logo */
+@media (max-width: 520px) {
+    body.logged-in .logo-text { display: none; }
+    body.logged-in .logo img { height: 40px; width: 62px; }
+}
+
+/* === Hauptbereich === */
+.main {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    padding: 1rem; gap: 1rem; max-width: 480px; margin: 0 auto; width: 100%;
+}
+.screen { display: none; width: 100%; flex-direction: column; gap: 1rem; align-items: center; }
+.screen.active { display: flex; }
+.pane-ctrl { width: 100%; display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+.card {
+    width: 100%; background: var(--bg-card); border-radius: 16px; border: 1px solid var(--border-color);
+    box-shadow: 0 2px 10px var(--shadow-color); padding: 1.1rem 1.25rem;
+}
+h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.4rem; }
+.muted { color: var(--text-muted); font-size: 0.8rem; }
+.center { text-align: center; }
+
+/* === Login === */
+.login-wolf { width: 170px; margin-top: 0.5rem; }
+.login-title { font-family: Georgia, serif; font-size: 2.1rem; letter-spacing: 3px; }
+.login-sub { color: var(--text-secondary); text-align: center; font-size: 0.9rem; }
+.input {
+    width: 100%; padding: 0.8rem 1rem; border-radius: 12px; border: 1px solid var(--border-color);
+    background: var(--bg-secondary); color: var(--text-primary); font-size: 1rem; margin-top: 0.6rem;
+}
+.error { color: var(--bad); font-size: 0.85rem; margin-top: 0.6rem; min-height: 1em; }
+.btn {
+    width: 100%; padding: 0.9rem; border-radius: 14px; cursor: pointer;
+    border: 2px solid var(--border-color); background: var(--bg-card);
+    font-size: 1rem; font-weight: 600; box-shadow: 0 2px 8px var(--shadow-color);
+    transition: all var(--transition-fast); touch-action: manipulation;
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-danger { border-color: var(--bad); }
+.link-btn {
+    display: block; margin: 0.8rem auto 0; background: none; border: 0; cursor: pointer;
+    color: var(--accent); font-size: 0.85rem; text-decoration: underline;
+}
+.btn-row { display: flex; gap: 0.6rem; width: 100%; }
+.btn-row .btn { flex: 1; }
+.btn-col { display: flex; flex-direction: column; gap: 0.6rem; }
+
+/* === Umschalter (Segmente) === */
+.seg { display: flex; border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; flex-shrink: 0; }
+.seg button { padding: 0.4rem 0.6rem; background: var(--bg-secondary); border: 0; cursor: pointer; font-size: 0.8rem; flex: 1; }
+.seg button.on { background: var(--accent); color: #fff; }
+
+/* === Spielart === */
+.mode-card { display: flex; gap: 0.9rem; align-items: center; cursor: pointer; border-width: 2px; transition: all var(--transition-fast); }
+.mode-card.on { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+.mode-ico { font-size: 1.8rem; }
+
+/* === Statuszeile === */
+.statusbar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-secondary); }
+.pill { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.25rem 0.7rem; white-space: nowrap; }
+.pill b { color: var(--text-primary); }
+.timer b { color: var(--bad); }
+
+/* === Bild: Hochformat randlos (wie Galerist-Vorschau) === */
+.painting {
+    width: 100vw; max-width: 100vw; margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw);
+    display: block; background: #000; height: auto; min-height: 120px;
+}
+
+/* === Raten === */
+.year-box { text-align: center; }
+.year-big { font-family: Georgia, serif; font-size: 3.2rem; line-height: 1; letter-spacing: 4px; font-variant-numeric: tabular-nums; }
+.year-epoch { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.2rem; min-height: 1em; }
+.slider { width: 100%; margin: 0.8rem 0 0.3rem; accent-color: var(--accent); height: 28px; }
+.slider-scale { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); }
+.nudge { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+.nudge button { flex: 1; padding: 0.55rem 0; border-radius: 10px; cursor: pointer; border: 1px solid var(--border-color); background: var(--bg-secondary); font-size: 0.85rem; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.choices button { padding: 0.7rem 0.4rem; border-radius: 12px; cursor: pointer; font-size: 0.85rem; border: 2px solid var(--border-color); background: var(--bg-secondary); }
+.choices button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.hint-row { display: flex; gap: 0.5rem; width: 100%; }
+.hint-btn { flex: 1; padding: 0.6rem 0.4rem; border-radius: 12px; cursor: pointer; border: 1px dashed var(--border-color); background: transparent; font-size: 0.8rem; color: var(--text-secondary); }
+.hint-btn.used { border-style: solid; border-color: var(--warm); color: var(--text-primary); }
+.hint-out { text-align: center; min-height: 1em; }
+
+/* === Auflösung === */
+.verdict { text-align: center; }
+.verdict-emoji { font-size: 3rem; }
+.verdict-title { font-family: Georgia, serif; font-size: 1.6rem; margin-top: 0.2rem; }
+.verdict-text { color: var(--text-secondary); margin-top: 0.3rem; font-size: 0.95rem; }
+.timeline { position: relative; height: 54px; margin: 1.1rem 0.6rem 0.4rem; }
+.timeline .line { position: absolute; top: 26px; left: 0; right: 0; height: 2px; background: var(--border-color); }
+.timeline .gap { position: absolute; top: 24px; height: 6px; border-radius: 3px; background: var(--warm); opacity: 0.6; }
+.timeline .mark { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.72rem; white-space: nowrap; }
+.timeline .mark i { display: block; width: 12px; height: 12px; border-radius: 50%; margin: 20px auto 0; }
+.timeline .mark.you i { background: var(--accent); }
+.timeline .mark.real i { background: var(--good); }
+.timeline .mark.you span { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+.timeline .mark.real span { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); }
+.artist-verdict { margin-top: 0.8rem; font-size: 0.95rem; }
+.pot-status { margin-top: 0.9rem; font-family: Georgia, serif; font-size: 1.2rem; }
+.tip-ask { margin-top: 0.9rem; padding: 0.8rem; border-radius: 12px; border: 1px dashed var(--warm); font-size: 0.9rem; }
+.tip-ask .btn-row { margin-top: 0.6rem; }
+.work { font-size: 0.9rem; line-height: 1.5; }
+.work .t { font-family: Georgia, serif; font-size: 1.05rem; }
+.work .a { color: var(--text-secondary); }
+.wolf-says { display: flex; gap: 0.7rem; align-items: center; width: 100%; }
+.wolf-says img { width: 84px; flex-shrink: 0; }
+.bubble { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 14px; padding: 0.6rem 0.8rem; font-size: 0.9rem; font-style: italic; color: var(--text-secondary); }
+
+/* === Topf === */
+.progress { width: 100%; height: 10px; background: var(--bg-secondary); border-radius: 5px; overflow: hidden; margin-top: 0.5rem; }
+.progress div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--good)); }
+.pot-line { margin-top: 0.8rem; }
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; width: 100%; }
+.stat { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.7rem 0.4rem; text-align: center; }
+.stat b { display: block; font-family: Georgia, serif; font-size: 1.4rem; }
+.stat span { font-size: 0.7rem; color: var(--text-muted); }
+.badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.badge { display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.3rem 0.7rem; }
+.badge.locked { opacity: 0.35; }
+
+/* === Einstellungen === */
+.setting { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 0; border-bottom: 1px solid var(--border-color); gap: 1rem; }
+.setting:last-child { border-bottom: 0; }
+.setting label { font-size: 0.9rem; }
+.setting small { display: block; color: var(--text-muted); font-size: 0.72rem; }
+
+/* === Navigation unten === */
+.nav {
+    position: fixed; left: 0; right: 0; bottom: 0; height: var(--nav-h);
+    background: var(--bg-secondary); border-top: 1px solid var(--border-color);
+    display: flex; z-index: 10; padding-bottom: env(safe-area-inset-bottom);
+}
+.nav button { flex: 1; background: none; border: 0; cursor: pointer; font-size: 1.15rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.nav button span { font-size: 0.62rem; color: var(--text-muted); }
+.nav button.on span { color: var(--accent); }
+
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+.pop { animation: pop 0.45s ease-out; }
+
+/* === Querformat: Bild links in voller Höhe, Steuerung rechts, kein Scrollen unter das Bild ===
+   Greift beim Drehen sofort; der eingestellte Tipp bleibt erhalten, weil nur das Layout wechselt. */
+@media (orientation: landscape) {
+    :root { --header-h: 48px; --nav-h: 44px; }
+    .logo img { height: 34px; width: 53px; }
+    .logo-text { font-size: 0.95rem; }
+    .main { max-width: 760px; }
+    .main.wide { max-width: none; padding: 0.5rem 1rem 0.5rem 0; }
+    .screen.split.active { display: grid; grid-template-columns: 60% 1fr; gap: 1rem; align-items: start; }
+    /* Bild nach der Spaltenbreite, Hoehe aus dem Seitenverhaeltnis (nicht nach der Fensterhoehe) */
+    .screen.split .pane-img { position: sticky; top: 0.5rem; }
+    .screen.split .painting { width: 100%; max-width: 100%; height: auto; margin: 0; border-radius: 0 10px 10px 0; }
+    .screen.split .pane-ctrl { gap: 0.6rem; padding-bottom: 0.5rem; }
+    .screen.split .card { padding: 0.8rem 1rem; }
+    .year-big { font-size: 2.4rem; }
+    .verdict-emoji { font-size: 2.2rem; }
+    .wolf-says img { width: 60px; }
+    .screen.split .painting { cursor: zoom-in; }
+}
+
+/* === Bild gross (nur im Querformat geoeffnet, siehe quiz.js) === */
+.zoom {
+    position: fixed; inset: 0; z-index: 50; background: #000;
+    display: flex; align-items: center; justify-content: center; cursor: zoom-out;
+}
+.zoom img { width: 100%; height: 100%; object-fit: contain; }
+
+/* === Hinweis bei Server-/Verbindungsfehler === */
+.toast {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 12px); z-index: 60;
+    background: var(--bad); color: #fff; padding: 0.6rem 1rem; border-radius: 12px; font-size: 0.85rem;
+    box-shadow: 0 2px 10px var(--shadow-color); max-width: calc(100vw - 32px); text-align: center;
+}

@@ -14,6 +14,12 @@ galerist/
 ├── admin/                    Werkzeuge des Archiv-Rechners, laufen nie auf einem Rahmen
 │   ├── remove.php            Löschmarker, den die Web-App eines Rahmens aufruft
 │   └── galerie_aufraeumen.sh nächtlicher Aufräumlauf (Cron), löscht die markierten Bilder
+├── quiz/                     Art-Quiz: Web-Spiel auf dem Archiv-Rechner (siehe „Art-Quiz")
+│   ├── index.html, quiz.css, quiz.js   Oberfläche (eine Seite, Hoch- und Querformat)
+│   ├── api.php               Konto, Raten, Auswertung, Topf, Einstellungen (JSON)
+│   ├── lang/                 Texte und Sprüche je Sprache (de, en, it)
+│   ├── img/                  Logo, Maskottchen, App-Symbole
+│   └── manifest.json         Web-App-Manifest (Startbildschirm)
 └── app/
     ├── galerist.py            Haupt-Entry, WebSocket, Bildwechsel-Scheduler
     ├── config.py              Loader für config.json
@@ -378,6 +384,75 @@ Zwei Dinge, die Arbeit kosten, wenn man sie nicht weiß:
 Beim Prüfen heruntergeladener Bilder genügt `Image.verify()` von Pillow
 **nicht** — es lässt abgeschnittene Dateien durch. Nur `Image.load()` liest die
 Bilddaten wirklich und fällt dabei auf die Nase.
+
+## Art-Quiz
+
+Ein Web-Spiel zur Sammlung: Es zeigt ein Bild, man rät das Entstehungsjahr,
+den Künstler oder beides. Gedacht fürs Handy, läuft aber in jedem Browser.
+Dreisprachig (Deutsch, Englisch, Italienisch), hell und dunkel wie die
+Steuer-App. Anders als die Rahmen braucht das Quiz eine Datenbank und läuft
+deshalb auf dem Archiv-Rechner, nicht auf einem Rahmen; `deploy.sh` liefert
+`quiz/` nicht aus.
+
+### Spielregeln
+
+- **Spielarten:** *Jahr*, *Künstler* oder *Jahr und Künstler*. Den Künstler
+  rät man wahlweise aus vier Namen oder frei eingetippt.
+- **Der Topf:** Jedes Bild trägt je Spieler zwei Merker, „Jahr sitzt" und
+  „Künstler sitzt". Eine Spielart legt nur Bilder vor, bei denen ihr Merker
+  fehlt; erkannte Bilder fliegen aus dem Topf und kommen nicht wieder. Bei
+  *Jahr und Künstler* zählt ein Bild nur, wenn beides stimmt. Ziel ist der
+  leere Topf. In den Einstellungen lässt er sich je Spielart wieder auffüllen.
+- **Richtig** heißt beim Jahr: höchstens 5, 10 oder 25 Jahre daneben
+  (Einstellung). Beim Künstler mit Auswahl zählt nur der angebotene richtige
+  Name; frei eingetippt genügt der Nachname — Vornamen und Zusätze wie
+  „der Jüngere" allein zählen nicht.
+- **Tipps** (Jahrhundert, Künstler, Titel) kosten nichts. Wer mit Tipp richtig
+  liegt, wird gefragt, ob das Bild trotzdem als erkannt gelten soll.
+- **Sprüche:** Ein Wolf kommentiert jede Auflösung, je nach Abstand. Je
+  Situation liegt ein gemischter Stapel; ein Spruch kommt erst wieder, wenn
+  alle anderen dran waren.
+- **Im Quiz** sind nur Bilder mit vierstelligem Entstehungsjahr. Für
+  Künstler-Fragen zählen nur benannte Künstler — nicht „unbekannt",
+  „… school", „follower of …" oder eine bloße Wikidata-Kennung.
+- Einstellungen und Spielstand liegen am Spieler in der Datenbank und kommen
+  beim Gerätewechsel mit. Registrieren und „Passwort vergessen" (neues
+  Passwort direkt setzen) stehen auf der Anmeldeseite.
+
+### Voraussetzungen
+
+- PHP 8 mit PDO/pgsql; ohne `mbstring` lauffähig (Stringarbeit über `iconv`
+  und PCRE).
+- Die PostgreSQL-Datenbank der Sammlung mit der Tabelle `bilder` (gelesen:
+  `id`, `dateiname`, `jahr`, `kuenstler`, `titel`, `titel_de`, `sammlung`,
+  `verworfen`, `to_be_deleted`).
+- Der DB-Zugang steht in `admin/db_connect.php` (Konstanten `GAL_DB_DSN`,
+  `GAL_DB_USER`, `GAL_DB_PASS`) und ist per `.gitignore` ausgeschlossen.
+- Ein eigener Webserver-vHost mit `quiz/` als Wurzel und HTTPS (die Cookies
+  sind `Secure`). Die Bilder liefert der Webserver per Alias `/galerie/` →
+  Bildverzeichnis direkt aus. Für HTML, JS, CSS und JSON empfiehlt sich
+  `Cache-Control: no-cache`, damit Handys Änderungen sofort holen.
+
+### Tabellen
+
+| Tabelle | Inhalt |
+|---|---|
+| `quiz_spieler` | Name (eindeutig ohne Groß-/Kleinschreibung), Passwort-Hash, Einstellungen: Sprache, „Richtig"-Grenze, Epoche, Zeitdruck, Theme, zuletzt gewählte Spielart, mit/ohne Auswahl |
+| `quiz_token` | Merk-Token je Gerät (SHA-256), damit man angemeldet bleibt; Abmelden löscht nur das eigene |
+| `quiz_erkannt` | der Topf: je Spieler, Bild und Art (`jahr`/`kuenstler`) ein Eintrag, sobald erkannt |
+| `quiz_versuch` | jede abgegebene Runde (Überspringen zählt nicht), für Statistik und Abzeichen |
+
+Alle Quiz-Tabellen hängen per Fremdschlüssel mit `ON DELETE CASCADE` an
+`quiz_spieler` bzw. `bilder`; ein gelöschtes Bild nimmt seine Quiz-Einträge mit.
+
+### Texte und Sprachen
+
+Alle Texte der Oberfläche und alle Sprüche stehen in `quiz/lang/<sprache>.json`,
+der Code enthält keine. Eine weitere Sprache braucht eine weitere Datei, eine
+Fahne in `index.html` und den Sprachcode in den Listen `SPRACHEN` (`api.php`)
+und beim Start von `quiz.js`. Sprüche dürfen `{k}` (Künstler) und `{a}` (Jahre
+daneben) enthalten; Sprüche mit `{k}` werden bei Bildern ohne benannten
+Künstler übersprungen.
 
 ## Lizenz
 
