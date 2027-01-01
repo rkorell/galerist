@@ -14,6 +14,11 @@
 // Modified: 2026-12-24 16:50 - "Passwort vergessen?": Formular setzt das Passwort direkt neu (Aktion passwort_neu)
 // Modified: 2026-12-24 17:00 - Anfuehrungszeichen und Tooltip des Theme-Knopfs aus der Sprachdatei
 // Modified: 2026-12-24 17:10 - Sprueche wie ein Kartenstapel je Situation (keine Wiederholung, bis alle dran waren)
+// Modified: 2027-01-01 13:29 - Toleranz per Schieberegler; gespeichert beim Loslassen
+// Modified: 2027-01-01 13:38 - Punkte in der Aufloesung, Punkte und Bestenliste auf der Topf-Seite
+// Modified: 2027-01-01 13:43 - Bestenliste als eigener Reiter; Toleranz und Treffer-Punkte in der Statuszeile
+// Modified: 2027-01-01 13:50 - Bestenliste mit Podest, eigenem Platz und Wolf-Spruch; Statuszeile antippbar mit Erklaerung
+// Modified: 2027-01-01 14:15 - Bestenliste neu: Avatare, Medaillen mit Band, Woche/Gesamt, eigene Zeile mit Abstand
 //
 // Texte und Sprueche kommen aus lang/<sprache>.json, alle Daten aus api.php.
 // Alle Einstellungen liegen am Spieler in der DB. Das Geraet merkt sich (localStorage) nur
@@ -78,6 +83,8 @@ async function loadLang(lang) {
     authTab(authMode);
     setYear(state.guess);
     if (state.ergebnis && $('s-result').classList.contains('active')) renderResult();
+    if (state.spieler) tolPill();
+    if (state.leader && $('s-leader').classList.contains('active')) renderLeader();
 }
 
 async function switchLang(lang) {
@@ -182,6 +189,7 @@ async function nextImage() {
     $('play-img').src = r.bild.datei;
     $('res-img').src = r.bild.datei;
     $('pot-count').textContent = potCount();
+    tolPill();
     $('hint-out').textContent = '';
     document.querySelectorAll('.hint-btn').forEach(b => { b.classList.remove('used'); b.disabled = false; });
     // Kuenstler-Tipp nur, wenn der Kuenstler nicht selbst gefragt ist
@@ -320,6 +328,11 @@ function renderResult(neu = false) {
     if (r.rueckfrage) $('v-status').textContent = '';
     else {
         $('v-status').textContent = r.gewertet ? '🧺 ' + t('out_of_pot') : '🔁 ' + t('stays_in_pot');
+        if (r.gewertet && r.punkte > 0) {
+            const d = document.createElement('div'); d.className = 'muted';
+            d.textContent = '+' + pts(+r.punkte);
+            $('v-status').append(d);
+        }
         if (r.modus === 'beides') {
             const d = document.createElement('div'); d.className = 'muted';
             d.textContent = t('part_year') + (r.jahr_ok ? ' ✔' : ' ✘') + ' · ' + t('part_artist') + (r.kuenstler_ok ? ' ✔' : ' ✘');
@@ -349,6 +362,7 @@ async function tipAnswer(zaehlen) {
     state.topf = r.topf;
     state.ergebnis.rueckfrage = false;
     state.ergebnis.gewertet = r.gewertet;
+    state.ergebnis.punkte = r.punkte;
     renderResult();
 }
 
@@ -366,6 +380,7 @@ async function showPot() {
     $('bar-artist').style.width = (p.gesamt_k ? doneK / p.gesamt_k * 100 : 0).toFixed(1) + '%';
     $('st-played').textContent = fmt(s.gespielt);
     $('st-avg').textContent = s.schnitt === null ? '–' : '±' + s.schnitt;
+    $('st-points').textContent = fmt(s.punkte);
     const badges = [
         ['🎯', 'badge_bull', s.volltreffer >= 1],
         ['🦉', 'badge_nohint', s.ohne_tipp >= 10], ['🏛️', 'badge_50', doneJ + doneK >= 50], ['👑', 'badge_100', doneJ + doneK >= 100],
@@ -378,12 +393,135 @@ async function showPot() {
     }));
 }
 
+// ── Bestenliste ─────────────────────────────────────────────────────────
+async function showLeader() {
+    show('leader');
+    const s = await api('statistik');
+    if (s.fehler) return;
+    state.leader = s;
+    renderLeader(true);
+}
+
+const LB_FARBEN = [['#ff8a5c', '#e0365f'], ['#4fc3f7', '#2962d9'], ['#54d6a0', '#0b8a6f'], ['#b18cff', '#6a3de0'],
+                   ['#ffb547', '#d9660a'], ['#f48fc6', '#b52a86'], ['#5fd4d6', '#0e7490'], ['#a3c65c', '#4d7c0f']];
+// Medaillen Gold, Silber, Bronze: Glanz, Flaeche, Rand, Ziffer
+const LB_MEDAILLEN = [['#fff3bf', '#ffc53d', '#b87503', '#5a3600'], ['#ffffff', '#c3cad4', '#7b8694', '#2f3742'], ['#ffd9b5', '#d98a4e', '#8a4a1d', '#47210a']];
+let lbWoche = false;             // angezeigter Zeitraum: laufende Woche oder gesamt
+
+// Medaille mit Band und Zahl (nur feste Werte, keine Nutzerdaten)
+function medaille(i) {
+    const [glanz, flaeche, rand, ziffer] = LB_MEDAILLEN[i], id = 'lb-med' + i, e = document.createElement('span');
+    e.className = 'lb-medal';
+    e.innerHTML = `<svg viewBox="0 0 48 64" role="img" aria-label="${i + 1}">
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${glanz}"/><stop offset=".5" stop-color="${flaeche}"/><stop offset="1" stop-color="${rand}"/></linearGradient></defs>
+        <path d="M7 0h13l10 27-11 4z" fill="#2f6fe4"/><path d="M11.5 0h4l10.5 28-3.7 1.4z" fill="#fff"/>
+        <path d="M41 0H28L18 27l11 4z" fill="#1d4fb4"/><path d="M36.5 0h-4L22 28l3.7 1.4z" fill="#e8eefb"/>
+        <circle cx="24" cy="43" r="20" fill="url(#${id})" stroke="${rand}"/>
+        <circle cx="24" cy="43" r="15" fill="${flaeche}" stroke="${rand}" stroke-opacity=".55" stroke-width="1.5"/>
+        <path d="M11 38a14 14 0 0 1 12-9" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>
+        <text x="24" y="50.5" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-weight="800" font-size="21" fill="${ziffer}">${i + 1}</text></svg>`;
+    return e;
+}
+
+// auftritt: Einblenden und Hochzaehlen beim Oeffnen des Reiters
+function renderLeader(auftritt = false) {
+    const s = state.leader, sicht = lbWoche ? s.woche : s, liste = sicht.bestenliste, r = sicht.rang;
+    const fmt = n => n.toLocaleString(state.lang);
+    const el = (tag, cls, ...inhalt) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inhalt); return e; };
+    // Farbe je Spieler nach Konto-Reihenfolge, damit sie in Woche und Gesamt gleich bleibt
+    const ids = s.bestenliste.map(e => e.id).sort((a, b) => a - b);
+    const farbe = e => LB_FARBEN[ids.indexOf(e.id) % LB_FARBEN.length];
+    const avatar = e => {
+        const a = el('div', 'lb-av', e.name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase());
+        a.setAttribute('aria-hidden', 'true');
+        a.style.setProperty('--a', farbe(e)[0]); a.style.setProperty('--b', farbe(e)[1]);
+        return a;
+    };
+    const name = e => el('div', 'lb-nm', el('span', '', e.name), ...(e.ich ? [el('i', '', t('you'))] : []));
+    const punkte = e => { const p = el('div', 'lb-pt', fmt(e.punkte)); p.dataset.n = e.punkte; return p; };
+    const platz = (node, e, i) => { node.style.setProperty('--i', i); node.style.viewTransitionName = 'lb-' + e.id; return node; };
+
+    // Kopf mit Umschalter
+    const seg = el('div', 'lb-seg' + (lbWoche ? '' : ' r'));
+    [[true, 'lb_week'], [false, 'lb_total']].forEach(([w, k]) => {
+        const b = el('button', '', t(k));
+        b.setAttribute('aria-pressed', w === lbWoche);
+        b.addEventListener('click', () => {
+            if (w === lbWoche) return;
+            lbWoche = w;
+            const neu = () => { renderLeader(); document.querySelector('.lb-seg [aria-pressed=true]').focus({ preventScroll: true }); };
+            if (document.startViewTransition) document.startViewTransition(neu); else neu();
+        });
+        seg.append(b);
+    });
+    const teile = [el('div', 'lb-top', el('h2', '', t('leader_title')), seg)];
+
+    // Plaetze 1 bis 3: 2 links, 1 in der Mitte, 3 rechts; bei zwei Spielern 1 links
+    if (liste.length) {
+        const stage = el('div', 'lb-stage');
+        stage.style.setProperty('--h1', farbe(liste[0])[0]);
+        (liste.length > 2 ? [1, 0, 2] : [0, 1]).filter(i => liste[i]).forEach(i => {
+            const e = liste[i];
+            stage.append(platz(el('div', 'lb-p' + (i ? '' : ' first'), el('div', 'lb-ring', avatar(e), medaille(i)), name(e), punkte(e)), e, i));
+        });
+        teile.push(stage);
+    }
+    // Eigene Lage und passender Wolf-Spruch; ab Platz 4 steht der Abstand in der eigenen Zeile
+    let text, sk;
+    if (!r) { text = t(lbWoche && !liste.length ? 'lb_week_empty' : 'me_none'); sk = 'leadNone'; }
+    else if (r.platz === 1) { text = r.vorsprung ? t('me_first_lead', { p: pts(r.vorsprung) }) : t('me_first'); sk = 'leadFirst'; }
+    else { text = t('me_rank', { n: r.platz, m: r.von, p: pts(r.abstand), v: r.platz - 1 }); sk = r.abstand <= 10 ? 'leadClose' : 'leadBehind'; }
+    if (!r || r.platz < 4) teile.push(el('p', 'lb-me', text));
+    if (liste.length > 3) {
+        teile.push(el('ol', 'lb-list', ...liste.slice(3).map((e, j) => {
+            const i = j + 3, mitte = el('div', 'lb-mid', name(e));
+            if (e.ich) mitte.append(el('small', '', t('lb_gap', { p: pts(r.abstand), v: i })));
+            const li = platz(el('li', 'lb-row' + (e.ich ? ' me' : ''), el('span', 'lb-nr', String(i + 1)), avatar(e), mitte, punkte(e)), e, i);
+            if (e.ich) li.setAttribute('aria-current', 'true');
+            return li;
+        })));
+    }
+    if (sicht.sayKey !== sk) { sicht.sayKey = sk; sicht.sayIdx = pickSay(sk); }
+    const p = r && r.abstand ? pts(r.abstand) : '', n = r ? r.platz - 1 : '';
+    const wolf = el('img', ''); wolf.src = 'img/wolf.png'; wolf.alt = '';
+    teile.push(el('div', 'lb-wolf', wolf, el('p', '', state.L.say[sk][sicht.sayIdx].replace(/\{p\}/g, p).replace(/\{n\}/g, n))));
+    teile.push(el('details', 'lb-rules', el('summary', '', t('rules_title')), ...['rule_year', 'rule_artist', 'rule_hint'].map(k => el('div', '', t(k)))));
+
+    const sc = $('s-leader');
+    sc.replaceChildren(...teile);
+    sc.classList.toggle('lb-in', auftritt);
+    if (auftritt && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const zahlen = [...sc.querySelectorAll('.lb-pt')], t0 = performance.now(), dauer = 900;
+        const schritt = jetzt => {
+            const k = Math.min(1, Math.max(0, (jetzt - t0) / dauer)), q = 1 - (1 - k) ** 4;
+            zahlen.forEach(z => { z.textContent = fmt(Math.round(z.dataset.n * q)); });
+            if (k < 1) requestAnimationFrame(schritt);
+        };
+        requestAnimationFrame(schritt);
+    }
+}
+
+// "1 Punkt" / "4 Punkte" / "6,7 Punkte"
+function pts(n) {
+    return n === 1 ? t('pts_one') : t('pts_many', { p: (+n).toLocaleString(state.lang, { maximumFractionDigits: 1 }) });
+}
+
+// Statuszeile: Toleranz und was ein Treffer bringt (Regel wie in api.php: Jahr 100/Toleranz, Kuenstler 4); antippen erklaert
+function tolPill() {
+    const tol = state.spieler.toleranz, m = state.modus, pj = pts(100 / tol), pk = pts(4);
+    $('tol-pill').textContent = '🎯 ' + (m === 'jahr' ? t('pill_year', { t: tol, p: pj })
+        : m === 'beides' ? t('pill_both', { t: tol, p: pj, q: pk }) : t('pill_artist', { p: pk }));
+    $('tol-info').textContent = m === 'kuenstler' ? t('tol_info_artist', { p: pk }) : t('tol_info', { t: tol, p: pj });
+}
+
 // ── Einstellungen ───────────────────────────────────────────────────────
 function applySettings() {
     const s = state.spieler;
     document.querySelectorAll('[data-set]').forEach(seg => {
         seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(s[seg.dataset.set])));
     });
+    $('tol-range').value = s.toleranz;
+    $('tol-out').textContent = '±' + s.toleranz;
 }
 
 async function changeSetting(key, value) {
@@ -451,6 +589,9 @@ function bind() {
     document.querySelectorAll('#tip-ask button').forEach(b => b.addEventListener('click', () => tipAnswer(b.dataset.zaehlen === '1')));
     $('next-btn').addEventListener('click', nextImage);
     document.querySelectorAll('[data-set] button').forEach(b => b.addEventListener('click', () => changeSetting(b.parentElement.dataset.set, b.dataset.v)));
+    $('tol-range').addEventListener('input', e => { $('tol-out').textContent = '±' + e.target.value; });
+    $('tol-pill').addEventListener('click', () => { $('tol-info').hidden = !$('tol-info').hidden; });
+    $('tol-range').addEventListener('change', e => changeSetting('toleranz', e.target.value));
     document.querySelectorAll('[data-refill]').forEach(b => b.addEventListener('click', () => refill(b.dataset.refill)));
     $('logout-btn').addEventListener('click', logout);
     $('user-chip').addEventListener('click', logout);
@@ -467,7 +608,8 @@ function bind() {
     document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
         const s = b.dataset.s;
         if (s === 'pot') showPot();
-        else if (s === 'play') { if (state.bild) { show('play'); startTimer(); } else nextImage(); }
+        else if (s === 'leader') showLeader();
+        else if (s === 'play') { if (state.bild) { tolPill(); show('play'); startTimer(); } else nextImage(); }
         else { if (s === 'mode') pickMode(state.modus); show(s); }
     }));
 }

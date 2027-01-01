@@ -401,13 +401,23 @@ deshalb auf dem Archiv-Rechner, nicht auf einem Rahmen; `deploy.sh` liefert
   fehlt; erkannte Bilder fliegen aus dem Topf und kommen nicht wieder. Bei
   *Jahr und Künstler* zählt ein Bild nur, wenn beides stimmt. Ziel ist der
   leere Topf. In den Einstellungen lässt er sich je Spielart wieder auffüllen.
-- **Richtig** heißt beim Jahr: höchstens 5, 10 oder 25 Jahre daneben
-  (Einstellung). Beim Künstler mit Auswahl zählt nur der angebotene richtige
+- **Richtig** heißt beim Jahr: höchstens so viele Jahre daneben, wie der
+  Schieberegler in den Einstellungen sagt (±10 bis ±100, neue Spieler ±25).
+  Die Rateseite zeigt die Toleranz und was ein Treffer bringt. Beim Künstler mit Auswahl zählt nur der angebotene richtige
   Name; frei eingetippt genügt der Nachname — Vornamen und Zusätze wie
   „der Jüngere" allein zählen nicht.
 - **Tipps** (Jahrhundert, Künstler, Titel) kosten nichts. Wer mit Tipp richtig
   liegt, wird gefragt, ob das Bild trotzdem als erkannt gelten soll.
-- **Sprüche:** Ein Wolf kommentiert jede Auflösung, je nach Abstand. Je
+- **Punkte:** Ein erkanntes Jahr bringt 100 ÷ Toleranz Punkte (±10 = 10,
+  ±25 = 4, ±100 = 1) — wer großzügig einstellt, erkennt mehr, bekommt aber
+  weniger je Bild. Ein erkannter Künstler bringt 4 Punkte, mit Tipp gibt es
+  die Hälfte. Die Punkte werden je Runde festgeschrieben; eine spätere
+  Änderung der Toleranz wirkt nicht rückwirkend.
+- **Bestenliste:** eigener Reiter mit allen Spielern, umschaltbar zwischen
+  laufender Woche (ab Montag) und gesamt; die ersten drei mit Medaille, dazu
+  der eigene Platz mit Abstand zum Vordermann.
+- **Sprüche:** Ein Wolf kommentiert jede Auflösung, je nach Abstand, und auf
+  der Bestenliste die eigene Lage. Je
   Situation liegt ein gemischter Stapel; ein Spruch kommt erst wieder, wenn
   alle anderen dran waren.
 - **Im Quiz** sind nur Bilder mit vierstelligem Entstehungsjahr. Für
@@ -438,7 +448,7 @@ deshalb auf dem Archiv-Rechner, nicht auf einem Rahmen; `deploy.sh` liefert
 | `quiz_spieler` | Name (eindeutig ohne Groß-/Kleinschreibung), Passwort-Hash, Einstellungen: Sprache, „Richtig"-Grenze, Epoche, Zeitdruck, Theme, zuletzt gewählte Spielart, mit/ohne Auswahl |
 | `quiz_token` | Merk-Token je Gerät (SHA-256), damit man angemeldet bleibt; Abmelden löscht nur das eigene |
 | `quiz_erkannt` | der Topf: je Spieler, Bild und Art (`jahr`/`kuenstler`) ein Eintrag, sobald erkannt |
-| `quiz_versuch` | jede abgegebene Runde (Überspringen zählt nicht), für Statistik und Abzeichen |
+| `quiz_versuch` | jede abgegebene Runde (Überspringen zählt nicht) mit ihren Punkten, für Statistik, Abzeichen und Bestenliste |
 
 Alle Quiz-Tabellen hängen per Fremdschlüssel mit `ON DELETE CASCADE` an
 `quiz_spieler` bzw. `bilder`; ein gelöschtes Bild nimmt seine Quiz-Einträge mit.
@@ -450,7 +460,9 @@ der Code enthält keine. Eine weitere Sprache braucht eine weitere Datei, eine
 Fahne in `index.html` und den Sprachcode in den Listen `SPRACHEN` (`api.php`)
 und beim Start von `quiz.js`. Sprüche dürfen `{k}` (Künstler) und `{a}` (Jahre
 daneben) enthalten; Sprüche mit `{k}` werden bei Bildern ohne benannten
-Künstler übersprungen.
+Künstler übersprungen. Die Sprüche der Bestenliste (`leadFirst`, `leadClose`,
+`leadBehind`, `leadNone`) dürfen `{p}` (Punkte bis zum Vordermann) und `{n}`
+(dessen Platz) enthalten.
 
 ## Lizenz
 

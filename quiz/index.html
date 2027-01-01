@@ -9,6 +9,11 @@
 <!-- Modified: 2026-12-24 15:50 - Hinweisfeld #toast fuer Server-/Verbindungsfehler -->
 <!-- Modified: 2026-12-24 16:50 - "Passwort vergessen?" auf der Anmeldeseite (#forgot-btn) -->
 <!-- Modified: 2026-12-24 17:00 - Tooltip des Theme-Knopfs kommt aus der Sprachdatei -->
+<!-- Modified: 2027-01-01 13:29 - Toleranz als Schieberegler 10..100 (#tol-range) -->
+<!-- Modified: 2027-01-01 13:38 - Topf-Seite: Punkte und Bestenliste (#st-points, #leader) -->
+<!-- Modified: 2027-01-01 13:43 - Bestenliste als eigener Reiter (#s-leader); Toleranz und Punkte in der Statuszeile (#tol-pill) -->
+<!-- Modified: 2027-01-01 13:50 - Bestenliste mit Podest, eigenem Platz, Wolf-Spruch und Punkteregeln; #tol-pill antippbar (#tol-info) -->
+<!-- Modified: 2027-01-01 14:15 - Bestenliste neu: Inhalt von #s-leader baut quiz.js -->
 <html lang="de">
 <head>
 <meta charset="UTF-8">
@@ -88,8 +93,10 @@
         <div class="pane-ctrl">
             <div class="statusbar">
                 <span class="pill timer" id="timer-pill" hidden>⏱ <b id="timer">30</b></span>
+                <button class="pill tol-pill" id="tol-pill" type="button"></button>
                 <span class="pill">🧺 <b id="pot-count"></b></span>
             </div>
+            <div class="muted tol-info" id="tol-info" hidden></div>
             <div class="card" id="artist-box">
                 <div class="muted center" data-i18n="q_artist" style="margin-bottom:0.6rem"></div>
                 <div class="choices" id="artist-choices"></div>
@@ -167,6 +174,7 @@
         <div class="stats-grid">
             <div class="stat"><b id="st-played">0</b><span data-i18n="st_played"></span></div>
             <div class="stat"><b id="st-avg">–</b><span data-i18n="st_avg"></span></div>
+            <div class="stat"><b id="st-points">0</b><span data-i18n="st_points"></span></div>
         </div>
         <div class="card">
             <div class="muted" style="margin-bottom:0.6rem" data-i18n="badges"></div>
@@ -174,13 +182,16 @@
         </div>
     </section>
 
+    <!-- ============ BESTENLISTE ============ -->
+    <section class="screen" id="s-leader"></section>
+
     <!-- ============ EINSTELLUNGEN ============ -->
     <section class="screen" id="s-settings">
         <div class="card">
             <h2 data-i18n="settings"></h2>
             <div class="setting">
                 <label><span data-i18n="set_tol"></span><small data-i18n="set_tol_sub"></small></label>
-                <div class="seg" data-set="toleranz"><button data-v="5">±5</button><button data-v="10">±10</button><button data-v="25">±25</button></div>
+                <div class="range"><input type="range" id="tol-range" min="10" max="100" step="5"><output id="tol-out"></output></div>
             </div>
             <div class="setting">
                 <label><span data-i18n="set_range"></span><small data-i18n="set_range_sub"></small></label>
@@ -215,6 +226,7 @@
     <button data-s="mode">🧭<span data-i18n="nav_mode"></span></button>
     <button data-s="play">🎨<span data-i18n="nav_play"></span></button>
     <button data-s="pot">🧺<span data-i18n="nav_pot"></span></button>
+    <button data-s="leader">🏆<span data-i18n="nav_leader"></span></button>
     <button data-s="settings">⚙️<span data-i18n="nav_settings"></span></button>
 </nav>
 

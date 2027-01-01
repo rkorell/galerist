@@ -11,6 +11,10 @@
 // Modified: 2026-12-24 16:30 - QS 2: Kuenstler in der Aufloesung nur, wenn benannt; Titel de+original; Theme beim
 //                              Registrieren; abgelaufene Tokens werden beim Anmelden geloescht
 // Modified: 2026-12-24 16:50 - "Passwort vergessen": Aktion passwort_neu setzt das Passwort direkt neu
+// Modified: 2027-01-01 13:29 - Toleranz frei 10..100 in 5er-Schritten (Schieberegler); warm/lauwarm relativ zur Toleranz
+// Modified: 2027-01-01 13:38 - Punkte je gewerteter Runde (Jahr 100/Toleranz, Kuenstler 4, mit Tipp halb), Bestenliste Top 5
+// Modified: 2027-01-01 13:50 - Statistik: eigener Platz mit Abstand zum Vordermann bzw. Vorsprung
+// Modified: 2027-01-01 14:15 - Statistik: Bestenliste mit allen Spielern, zusaetzlich fuer die laufende Woche (ab Montag)
 //
 // Aufruf: POST api.php mit JSON {"aktion": "...", ...}; Antwort JSON.
 // Die Loesung (Jahr, Kuenstler, Titel) verlaesst den Server erst mit "antwort";
@@ -21,7 +25,10 @@ require_once __DIR__ . '/../admin/db_connect.php';   // GAL_DB_DSN, GAL_DB_USER,
 
 const TOKEN_COOKIE = 'aq_token';
 const TOKEN_TAGE   = 365;
-const TOLERANZEN   = [5, 10, 25];
+const TOL_MIN      = 10;
+const TOL_MAX      = 100;
+const TOL_SCHRITT  = 5;
+const PUNKTE_KUENSTLER = 4;   // Jahr: 100 / Toleranz, damit eine grosse Toleranz nicht mehr Punkte bringt
 const EPOCHEN      = ['alle', 'vor1800', 'ab1800'];
 const SPRACHEN     = ['de', 'en', 'it'];
 const MODI         = ['jahr', 'kuenstler', 'beides'];
@@ -158,8 +165,8 @@ function situation_jahr(int $d, int $tol): string {
     if ($a === 0) return 'exact';
     if ($a <= 3) return 'close';
     if ($a <= $tol) return 'ok';
-    if ($a <= 25) return 'warm';
-    if ($a <= 60) return 'tepid';
+    if ($a <= $tol + 15) return 'warm';
+    if ($a <= $tol + 50) return 'tepid';
     return $d < 0 ? 'coldEarly' : 'coldLate';
 }
 
@@ -232,9 +239,10 @@ case 'ich':
 
 case 'einstellungen':
     $s = muss_angemeldet();
+    $tol = (int)($in['toleranz'] ?? 0);
     $neu = [
         'sprache'  => in_array($in['sprache'] ?? '', SPRACHEN, true) ? $in['sprache'] : $s['sprache'],
-        'toleranz' => in_array((int)($in['toleranz'] ?? 0), TOLERANZEN, true) ? (int)$in['toleranz'] : $s['toleranz'],
+        'toleranz' => $tol >= TOL_MIN && $tol <= TOL_MAX && $tol % TOL_SCHRITT === 0 ? $tol : $s['toleranz'],
         'epoche'   => in_array($in['epoche'] ?? '', EPOCHEN, true) ? $in['epoche'] : $s['epoche'],
         'timer'    => in_array((int)($in['timer'] ?? -1), [0, 30], true) ? (int)$in['timer'] : $s['timer'],
         'theme'    => in_array($in['theme'] ?? '', ['dark', 'light'], true) ? $in['theme'] : $s['theme'],
@@ -312,16 +320,19 @@ case 'antwort':
     if ($modus === 'beides' && !($jahrOk && $kOk)) $treffer = [];
     // Mit Tipp entscheidet die Rueckfrage, ob gewertet wird; bis dahin bleibt der Versuch offen.
     $gewertet = $treffer && !$mitTipp;
-    $vid = (int)q('INSERT INTO quiz_versuch (spieler_id, bild_id, modus, jahr_tipp, jahr_abstand, kuenstler_tipp, kuenstler_ok, mit_tipp, gewertet)
-                   VALUES (:s, :b, :m, :jt, :ja, :kt, :ko, :mt, :g) RETURNING id',
+    // Punkte: mit Tipp halb; sie zaehlen erst, wenn gewertet
+    $punkte = $treffer ? round((($jahrOk ? 100 / $s['toleranz'] : 0) + ($kOk ? PUNKTE_KUENSTLER : 0)) * ($mitTipp ? 0.5 : 1), 2) : 0;
+    $vid = (int)q('INSERT INTO quiz_versuch (spieler_id, bild_id, modus, jahr_tipp, jahr_abstand, kuenstler_tipp, kuenstler_ok, mit_tipp, gewertet, punkte)
+                   VALUES (:s, :b, :m, :jt, :ja, :kt, :ko, :mt, :g, :p) RETURNING id',
                   ['s' => $s['id'], 'b' => $b['id'], 'm' => $modus, 'jt' => $jahrTipp, 'ja' => $abstand, 'kt' => $kTipp,
-                   'ko' => $mitK ? ($kOk ? 'true' : 'false') : null, 'mt' => $mitTipp ? 'true' : 'false', 'g' => $gewertet ? 'true' : 'false'])->fetchColumn();
+                   'ko' => $mitK ? ($kOk ? 'true' : 'false') : null, 'mt' => $mitTipp ? 'true' : 'false', 'g' => $gewertet ? 'true' : 'false',
+                   'p' => $gewertet ? $punkte : 0])->fetchColumn();
     $erkennen = function (array $arten) use ($s, $b) {
         foreach ($arten as $a) q('INSERT INTO quiz_erkannt (spieler_id, bild_id, art) VALUES (:s, :b, :a) ON CONFLICT DO NOTHING', ['s' => $s['id'], 'b' => $b['id'], 'a' => $a]);
     };
     if ($gewertet) $erkennen($treffer);
     $rueckfrage = $treffer && $mitTipp;
-    if ($rueckfrage) $_SESSION['offen'] = ['versuch' => $vid, 'bild' => $b['id'], 'arten' => $treffer];
+    if ($rueckfrage) $_SESSION['offen'] = ['versuch' => $vid, 'bild' => $b['id'], 'arten' => $treffer, 'punkte' => $punkte];
     $situation = $mitJahr ? situation_jahr($abstand, $s['toleranz']) : ($kOk ? 'artistOk' : 'artistNo');
     // Kuenstler nur, wenn benannt (sonst zeigt die Oberflaeche nur das Jahr); Titel deutsch und original,
     // damit ein Sprachwechsel auf der Aufloesungsseite ohne neue Anfrage den passenden zeigt
@@ -331,6 +342,7 @@ case 'antwort':
         'modus' => $modus, 'jahr_tipp' => $jahrTipp, 'abstand' => $abstand, 'jahr_ok' => $jahrOk,
         'kuenstler_tipp' => $kTipp, 'kuenstler_ok' => $kOk, 'situation' => $situation,
         'rueckfrage' => $rueckfrage, 'gewertet' => $gewertet, 'treffer' => $treffer, 'topf' => topf_stand($s),
+        'punkte' => $gewertet ? $punkte : 0,
     ]);
 
 case 'rueckfrage':
@@ -339,9 +351,9 @@ case 'rueckfrage':
     unset($_SESSION['offen']);
     if (!empty($in['zaehlen'])) {
         foreach ($o['arten'] as $a) q('INSERT INTO quiz_erkannt (spieler_id, bild_id, art) VALUES (:s, :b, :a) ON CONFLICT DO NOTHING', ['s' => $s['id'], 'b' => $o['bild'], 'a' => $a]);
-        q('UPDATE quiz_versuch SET gewertet = true WHERE id = :v AND spieler_id = :s', ['v' => $o['versuch'], 's' => $s['id']]);
+        q('UPDATE quiz_versuch SET gewertet = true, punkte = :p WHERE id = :v AND spieler_id = :s', ['p' => $o['punkte'], 'v' => $o['versuch'], 's' => $s['id']]);
     }
-    antwort(['gewertet' => !empty($in['zaehlen']), 'topf' => topf_stand($s)]);
+    antwort(['gewertet' => !empty($in['zaehlen']), 'punkte' => !empty($in['zaehlen']) ? $o['punkte'] : 0, 'topf' => topf_stand($s)]);
 
 case 'auffuellen':
     $s = muss_angemeldet();
@@ -356,8 +368,25 @@ case 'statistik':
     $st = q("SELECT count(*) AS gespielt, round(avg(abs(jahr_abstand)))::int AS schnitt FROM quiz_versuch WHERE spieler_id = :s", ['s' => $s['id']])->fetch();
     $volltreffer = (int)q('SELECT count(*) FROM quiz_versuch WHERE spieler_id = :s AND jahr_abstand = 0', ['s' => $s['id']])->fetchColumn();
     $ohneTipp = (int)q('SELECT count(*) FROM quiz_versuch WHERE spieler_id = :s AND gewertet AND NOT mit_tipp', ['s' => $s['id']])->fetchColumn();
+    $punkte = (int)round((float)q('SELECT coalesce(sum(punkte), 0) FROM quiz_versuch WHERE spieler_id = :s', ['s' => $s['id']])->fetchColumn());
+    // Alle Spieler mit Punkten, dazu der eigene Platz; Abstand zum Vordermann bzw. Vorsprung auf Platz 2 (aufgerundet, mind. 1)
+    $rangliste = function (string $filter) use ($s): array {
+        $alle = q("SELECT p.id, p.name, sum(v.punkte)::float AS summe, p.id = :s AS ich FROM quiz_versuch v JOIN quiz_spieler p ON p.id = v.spieler_id
+                   $filter GROUP BY p.id, p.name HAVING sum(v.punkte) > 0 ORDER BY sum(v.punkte) DESC, p.name", ['s' => $s['id']])->fetchAll();
+        $diff = fn($a, $b) => max(1, (int)ceil($a - $b));
+        $rang = null;
+        foreach ($alle as $i => $e) {
+            if (!$e['ich']) continue;
+            $rang = ['platz' => $i + 1, 'von' => count($alle),
+                     'abstand'   => $i > 0 ? $diff($alle[$i - 1]['summe'], $e['summe']) : null,
+                     'vorsprung' => $i === 0 && count($alle) > 1 ? $diff($e['summe'], $alle[1]['summe']) : null];
+        }
+        $liste = array_map(fn($e) => ['id' => (int)$e['id'], 'name' => $e['name'], 'punkte' => (int)round($e['summe']), 'ich' => (bool)$e['ich']], $alle);
+        return ['bestenliste' => $liste, 'rang' => $rang];
+    };
     antwort(['gespielt' => (int)$st['gespielt'], 'schnitt' => $st['schnitt'],
-             'volltreffer' => $volltreffer, 'ohne_tipp' => $ohneTipp, 'topf' => topf_stand($s)]);
+             'volltreffer' => $volltreffer, 'ohne_tipp' => $ohneTipp, 'topf' => topf_stand($s),
+             'punkte' => $punkte, 'woche' => $rangliste("WHERE v.am >= date_trunc('week', now())")] + $rangliste(''));
 
 default:
     fehler('aktion_unbekannt');

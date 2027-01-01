@@ -26,6 +26,15 @@
     "pot_empty_title": "Der Topf ist leer! 🎉", "pot_empty_text": "Du kennst alle Bilder dieser Spielart. Füll den Topf in den Einstellungen wieder auf – oder probier eine andere Spielart.",
     "album_title": "Dein Topf 🧺", "still_in_pot": "noch im Topf", "done": "geschafft", "pot_goal": "Ziel: Topf leer – dann kennst du die ganze Galerie.",
     "st_played": "gespielt", "st_avg": "Ø daneben (Jahre)", "badges": "Abzeichen",
+    "st_points": "Punkte", "pts_one": "1 Punkt", "pts_many": "{p} Punkte", "leader_title": "Bestenliste", "nav_leader": "Bestenliste",
+    "lb_week": "Woche", "lb_total": "Gesamt", "lb_gap": "noch {p} bis Platz {v}", "lb_week_empty": "Diese Woche hat noch niemand Punkte.",
+    "pill_year": "±{t} Jahre → {p}", "pill_both": "±{t} Jahre → {p} + {q} für den Künstler", "pill_artist": "Künstler → {p}",
+    "tol_info": "Eingestellte Toleranz: ±{t} Jahre. Ein Treffer innerhalb davon bringt {p}. Enger eingestellt gibt es mehr Punkte (Einstellungen).",
+    "tol_info_artist": "Ein richtig erkannter Künstler bringt {p}.",
+    "me_none": "Du stehst noch nicht auf der Liste.", "me_first": "Du bist auf Platz 1!", "me_first_lead": "Du bist auf Platz 1 – {p} Vorsprung.",
+    "me_rank": "Du bist auf Platz {n} von {m} – noch {p} bis Platz {v}.",
+    "rules_title": "So gibt's Punkte", "rule_year": "🎯 Jahr getroffen: je enger die Toleranz, desto mehr (±10 = 10 Punkte, ±25 = 4, ±50 = 2, ±100 = 1)",
+    "rule_artist": "🎨 Künstler getroffen: 4 Punkte", "rule_hint": "💡 Mit Tipp: die Hälfte",
     "badge_bull": "Volltreffer", "badge_nohint": "10× ohne Tipp", "badge_50": "50 geschafft", "badge_100": "100 geschafft",
     "settings": "Einstellungen", "set_tol": "„Richtig“ heißt", "set_tol_sub": "so viele Jahre Abstand zählen als erkannt",
     "set_range": "Epoche", "set_range_sub": "nur Bilder aus diesem Zeitraum", "set_timer": "Zeitdruck", "set_timer_sub": "Countdown pro Bild",
@@ -244,6 +253,46 @@
       "Nein – {k}! Aber guter Versuch.",
       "{k}. Schreib's dir hinter die Ohren, so wie ich.",
       "Falscher Name, richtiger Mut. Es war {k}."
+    ],
+    "leadFirst": [
+      "Platz 1! Ich hab dir schon mal den Sockel poliert.",
+      "Ganz oben. Die Aussicht ist gut, oder?",
+      "Spitze! Bleib dran, dann bleibt's so.",
+      "Nummer eins. Ich heul vor Stolz den Mond an.",
+      "Vorne! Jetzt heißt es: Vorsprung ausbauen.",
+      "Die Goldsäule steht dir gut.",
+      "Platz 1 – die Galerie verneigt sich.",
+      "Ganz vorn. Ausruhen ist trotzdem nicht drin."
+    ],
+    "leadClose": [
+      "Nur noch {p} bis Platz {n}. Das ist in Reichweite!",
+      "Knapp dahinter! Ich riech schon das Überholmanöver.",
+      "{p} fehlen bis Platz {n}. Ein paar gute Treffer, und der Platz gehört dir.",
+      "So nah dran! Platz {n} wackelt schon.",
+      "Dranbleiben – noch {p}, dann bist du auf Platz {n}.",
+      "Tipp vom Wolf: Enger eingestellt gibt's mehr Punkte. Nur noch {p} bis Platz {n}.",
+      "Platz {n} ist zum Greifen nah.",
+      "Noch {p}. Das schaffst du!"
+    ],
+    "leadBehind": [
+      "Noch {p} bis Platz {n}. Jedes Bild zählt.",
+      "Der Weg nach oben ist lang – aber die Galerie ist groß.",
+      "Aufholjagd! {p} fehlen bis Platz {n}.",
+      "Kein Stress: Ein Wolf jagt auch nicht alles an einem Tag.",
+      "Von hinten sieht man die anderen am besten. Jetzt: hinterher!",
+      "{p} bis Platz {n}. Ich glaub an dich.",
+      "Rom wurde auch nicht an einem Tag gemalt.",
+      "Kleiner Tipp: Ohne Tipp gibt's die vollen Punkte."
+    ],
+    "leadNone": [
+      "Noch keine Punkte? Das erste erkannte Bild bringt dich auf die Liste.",
+      "Die Liste wartet auf dich. Ein Treffer genügt.",
+      "Noch nicht dabei – das ändert sich mit dem nächsten Treffer.",
+      "Ich hab dir schon einen Platz freigehalten. Du musst ihn nur erraten.",
+      "Leer ist nur dein Punktekonto. Noch.",
+      "Los geht's: ein erkanntes Bild, und du stehst auf der Liste.",
+      "Aller Anfang ist ein Treffer.",
+      "Die anderen haben auch mal bei null angefangen."
     ]
   }
 }

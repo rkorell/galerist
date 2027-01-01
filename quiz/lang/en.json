@@ -26,6 +26,15 @@
     "pot_empty_title": "The pot is empty! 🎉", "pot_empty_text": "You know every painting in this mode. Refill the pot in the settings – or try another mode.",
     "album_title": "Your pot 🧺", "still_in_pot": "still in the pot", "done": "done", "pot_goal": "Goal: empty the pot – then you know the whole gallery.",
     "st_played": "played", "st_avg": "avg. off (years)", "badges": "Badges",
+    "st_points": "points", "pts_one": "1 point", "pts_many": "{p} points", "leader_title": "Leaderboard", "nav_leader": "Ranking",
+    "lb_week": "Week", "lb_total": "All time", "lb_gap": "{p} to go to place {v}", "lb_week_empty": "Nobody has scored this week yet.",
+    "pill_year": "±{t} years → {p}", "pill_both": "±{t} years → {p} + {q} for the artist", "pill_artist": "Artist → {p}",
+    "tol_info": "Your tolerance: ±{t} years. A guess within it earns {p}. A tighter setting earns more points (Settings).",
+    "tol_info_artist": "A correctly named artist earns {p}.",
+    "me_none": "You're not on the board yet.", "me_first": "You're in first place!", "me_first_lead": "You're in first place – {p} ahead.",
+    "me_rank": "You're in place {n} of {m} – {p} to go to place {v}.",
+    "rules_title": "How to score", "rule_year": "🎯 Year right: the tighter the tolerance, the more (±10 = 10 points, ±25 = 4, ±50 = 2, ±100 = 1)",
+    "rule_artist": "🎨 Artist right: 4 points", "rule_hint": "💡 With a hint: half",
     "badge_bull": "Bullseye", "badge_nohint": "10× without hints", "badge_50": "50 done", "badge_100": "100 done",
     "settings": "Settings", "set_tol": "“Correct” means", "set_tol_sub": "this many years off still counts",
     "set_range": "Era", "set_range_sub": "only paintings from this period", "set_timer": "Time pressure", "set_timer_sub": "countdown per painting",
@@ -244,6 +253,46 @@
       "No – {k}! But nice try.",
       "{k}. Make a mental note, like I do.",
       "Wrong name, right spirit. It was {k}."
+    ],
+    "leadFirst": [
+      "First place! I've already polished your pedestal.",
+      "Right at the top. Nice view, isn't it?",
+      "Top spot! Keep at it and it stays that way.",
+      "Number one. I'm howling at the moon with pride.",
+      "In the lead! Now stretch that gap.",
+      "The gold column suits you.",
+      "First place – the gallery takes a bow.",
+      "Out in front. No resting on your laurels, though."
+    ],
+    "leadClose": [
+      "Just {p} to place {n}. That's within reach!",
+      "Right on their heels! I can smell an overtake coming.",
+      "{p} to place {n}. A few good guesses and it's yours.",
+      "So close! Place {n} is already wobbling.",
+      "Keep going – {p} more and you're in place {n}.",
+      "Wolf tip: a tighter tolerance earns more points. Only {p} to place {n}.",
+      "Place {n} is within arm's reach.",
+      "Only {p} to go. You've got this!"
+    ],
+    "leadBehind": [
+      "{p} to place {n}. Every painting counts.",
+      "It's a long way up – but the gallery is big.",
+      "Time to chase! {p} to place {n}.",
+      "No stress: even a wolf doesn't catch everything in one day.",
+      "From the back you get the best view of the others. Now: after them!",
+      "{p} to place {n}. I believe in you.",
+      "Rome wasn't painted in a day either.",
+      "Little tip: without a hint you get full points."
+    ],
+    "leadNone": [
+      "No points yet? Your first recognised painting puts you on the board.",
+      "The board is waiting for you. One hit is enough.",
+      "Not on it yet – that changes with your next hit.",
+      "I've saved you a spot. You just have to guess your way onto it.",
+      "Only your points are empty. For now.",
+      "Off you go: one recognised painting and you're on the board.",
+      "Every leaderboard starts with a first hit.",
+      "Everyone else started at zero too."
     ]
   }
 }

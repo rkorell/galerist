@@ -26,6 +26,15 @@
     "pot_empty_title": "Il mazzo è vuoto! 🎉", "pot_empty_text": "Conosci tutti i quadri di questa modalità. Riempi di nuovo il mazzo nelle impostazioni – o prova un'altra modalità.",
     "album_title": "Il tuo mazzo 🧺", "still_in_pot": "ancora nel mazzo", "done": "fatti", "pot_goal": "Obiettivo: svuotare il mazzo – così conosci tutta la galleria.",
     "st_played": "giocati", "st_avg": "scarto medio (anni)", "badges": "Medaglie",
+    "st_points": "punti", "pts_one": "1 punto", "pts_many": "{p} punti", "leader_title": "Classifica", "nav_leader": "Classifica",
+    "lb_week": "Settimana", "lb_total": "Totale", "lb_gap": "distanza dal {v}° posto: {p}", "lb_week_empty": "Questa settimana nessuno ha ancora punti.",
+    "pill_year": "±{t} anni → {p}", "pill_both": "±{t} anni → {p} + {q} per l'artista", "pill_artist": "Artista → {p}",
+    "tol_info": "Tolleranza impostata: ±{t} anni. Una risposta entro questo margine vale {p}. Più stretta, più punti (Impostazioni).",
+    "tol_info_artist": "Un artista indovinato vale {p}.",
+    "me_none": "Non sei ancora in classifica.", "me_first": "Sei al primo posto!", "me_first_lead": "Sei al primo posto – {p} di vantaggio.",
+    "me_rank": "Sei al {n}° posto su {m} – distanza dal {v}° posto: {p}.",
+    "rules_title": "Come si fanno punti", "rule_year": "🎯 Anno giusto: più stretta la tolleranza, più punti (±10 = 10 punti, ±25 = 4, ±50 = 2, ±100 = 1)",
+    "rule_artist": "🎨 Artista giusto: 4 punti", "rule_hint": "💡 Con un aiuto: la metà",
     "badge_bull": "Centro!", "badge_nohint": "10× senza aiuti", "badge_50": "50 fatti", "badge_100": "100 fatti",
     "settings": "Impostazioni", "set_tol": "“Giusto” vuol dire", "set_tol_sub": "anni di scarto ancora validi",
     "set_range": "Epoca", "set_range_sub": "solo quadri di questo periodo", "set_timer": "Contro il tempo", "set_timer_sub": "conto alla rovescia per quadro",
@@ -245,6 +254,46 @@
       "No, no – {k}! Ma bel tentativo.",
       "{k}. Prendine nota, come faccio io.",
       "Nome sbagliato, spirito giusto. Era {k}."
+    ],
+    "leadFirst": [
+      "Primo posto! Ti ho già lucidato il piedistallo.",
+      "In cima. Bella vista, vero?",
+      "In testa! Continua così e ci resti.",
+      "Numero uno. Ululo alla luna dall'orgoglio.",
+      "Davanti a tutti! Ora allunga il vantaggio.",
+      "La colonna d'oro ti sta bene.",
+      "Primo posto – la galleria si inchina.",
+      "In testa. Però niente riposo sugli allori."
+    ],
+    "leadClose": [
+      "Solo {p} dal {n}° posto. È a portata di mano!",
+      "Proprio alle calcagna! Sento già odore di sorpasso.",
+      "{p} per il {n}° posto. Qualche buona risposta ed è tuo.",
+      "Così vicino! Il {n}° posto traballa già.",
+      "Avanti così – ancora {p} e sei al {n}° posto.",
+      "Consiglio del lupo: con una tolleranza più stretta si fanno più punti. Solo {p} dal {n}° posto.",
+      "Il {n}° posto è a un passo.",
+      "Ancora {p}. Ce la fai!"
+    ],
+    "leadBehind": [
+      "Mancano {p} per il {n}° posto. Ogni quadro conta.",
+      "La strada verso l'alto è lunga – ma la galleria è grande.",
+      "All'inseguimento! {p} per il {n}° posto.",
+      "Niente stress: nemmeno un lupo caccia tutto in un giorno.",
+      "Da dietro si vedono meglio gli altri. Ora: all'inseguimento!",
+      "{p} per il {n}° posto. Io credo in te.",
+      "Nemmeno Roma è stata dipinta in un giorno.",
+      "Piccolo consiglio: senza aiuto si prendono tutti i punti."
+    ],
+    "leadNone": [
+      "Ancora nessun punto? Il primo quadro riconosciuto ti porta in classifica.",
+      "La classifica ti aspetta. Basta un colpo giusto.",
+      "Non ci sei ancora – cambia con il prossimo colpo giusto.",
+      "Ti ho tenuto un posto. Devi solo indovinarlo.",
+      "Vuoto è solo il tuo conto punti. Per ora.",
+      "Via: un quadro riconosciuto e sei in classifica.",
+      "Ogni classifica comincia con un primo colpo giusto.",
+      "Anche gli altri sono partiti da zero."
     ]
   }
 }
